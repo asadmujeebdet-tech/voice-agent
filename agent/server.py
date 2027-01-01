@@ -664,10 +664,10 @@ def create(s):
     def status():
         return {
             "model": s.cfg.model,
-            "ollama": s.planner.status(),
+            "inference": s.planner.status(),
             "whisper": s.cfg.whisper,
             "stt": s.stt.ready(),
-            "silero_vad": (s.stt.path.parent / "silero_vad.onnx").is_file(),
+            "tts_model": s.cfg.tts_model,
             "voices": sorted(s.tts.available()),
             "languages": list(WORDS),
             "oauth": bool(s.auth.vault.get("client")),
