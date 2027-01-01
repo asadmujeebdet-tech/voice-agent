@@ -2,6 +2,7 @@
 
 from datetime import date
 import json
+import os
 from pathlib import Path
 import tempfile
 from unittest import TestCase
@@ -207,13 +208,16 @@ class Conversation(TestCase):
         )
 
         def respond(req):
-            if req.url.path.endswith("tags"):
-                return httpx.Response(200, json={"models": [{"name": "qwen3:4b"}]})
-            return httpx.Response(200, json={"message": {"content": next(answers)}})
+            self.assertEqual(req.url.path, "/v1/chat/completions")
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": next(answers)}}]},
+            )
 
-        p = Planner(
-            Settings(), httpx.Client(transport=httpx.MockTransport(respond))
-        ).plan("How much did we spend yesterday?")
+        with patch.dict(os.environ, {"HF_TOKEN": "test-token"}):
+            p = Planner(
+                Settings(), httpx.Client(transport=httpx.MockTransport(respond))
+            ).plan("How much did we spend yesterday?")
         self.assertEqual((p.period, p.compare, p.language), ("yesterday", "none", "en"))
 
     def test_explicit_email_and_scope_isolation(self):
