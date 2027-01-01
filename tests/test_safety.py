@@ -41,7 +41,7 @@ class Guardrails(unittest.TestCase):
             raise httpx.ConnectError("offline")
 
         llm = Planner(Settings(), httpx.Client(transport=httpx.MockTransport(offline)))
-        self.assertEqual(llm.status(), "Token missing")
+        self.assertEqual(llm.status(), "Offline")
         with self.assertRaises(Problem):
             llm.plan("Spend today")
 
