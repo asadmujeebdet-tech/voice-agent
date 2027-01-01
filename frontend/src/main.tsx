@@ -679,12 +679,12 @@ function App() {
           <button className="engine" onClick={() => go("Settings")}>
             <div>
               <span
-                className={"dot " + (status?.huggingface === "Ready" ? "" : "warn")}
+                className={"dot " + (status?.ollama === "Ready" ? "" : "warn")}
               />
-              {status?.model || "Hugging Face model"}
+              {status?.model || "Local model"}
               <ChevronRight />
             </div>
-            <small>{status?.huggingface || "Checking"} · Hosted</small>
+            <small>{status?.ollama || "Checking"} · CPU</small>
           </button>
           <div className="private">
             <ShieldCheck />
@@ -1294,7 +1294,7 @@ function App() {
                   </button>
                 </div>
                 {[
-                  ["Hugging Face · " + status?.model, status?.huggingface],
+                  ["Ollama · " + status?.model, status?.ollama],
                   [
                     "Whisper · " + status?.whisper,
                     status?.stt ? "Model files found" : "Run Models.cmd",
@@ -1318,9 +1318,9 @@ function App() {
                 ))}
               </div>
               <p>
-                Model selection is in
+                Model and CPU preferences are in
                 %LOCALAPPDATA%\VoiceAgent\config.json. Restart after editing.
-                Whisper and Piper speech models remain local in this version.
+                Only matching local voices are used.
               </p>
             </section>
           )}
