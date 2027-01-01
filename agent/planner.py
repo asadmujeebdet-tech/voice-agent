@@ -1,7 +1,6 @@
-"""Hugging Face can propose a plan. Only registered, validated readers can run it."""
+"""Ollama can propose a plan. Only registered, validated readers can run it."""
 
 import json
-import os
 import re
 import threading
 from datetime import date
@@ -10,7 +9,7 @@ import httpx
 
 from .core import GROUPS, METRICS, Plan, Problem
 
-HF_CHAT_URL = "https://router.huggingface.co/v1/chat/completions"
+LOCAL = "http://127.0.0.1:11434/api"
 
 
 def detect(text, fallback="en"):
@@ -73,45 +72,48 @@ class Planner:
     def __init__(self, cfg, client=None):
         self.cfg = cfg
         self.client = client or httpx.Client(trust_env=False, timeout=120)
-        self.token = os.getenv("HF_TOKEN", "").strip()
         self.lock = threading.Lock()
 
     def status(self):
-        """Check configuration without spending inference credits."""
-        if not self.token:
-            return "Missing HF_TOKEN"
-        return "Ready" if self.cfg.model else "Model not configured"
+        try:
+            models = (
+                self.client.get(LOCAL + "/tags", timeout=2)
+                .raise_for_status()
+                .json()["models"]
+            )
+            for m in models:
+                if m["name"] in [self.cfg.model, self.cfg.model + ":latest"]:
+                    if m.get("remote_host") or m.get("remote_model"):
+                        return "Remote models blocked"
+                    return "Ready"
+            return "Model missing"
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            return "Offline"
 
     def warmup(self):
-        """Avoid a paid inference request during application startup."""
-        return "Ready" if self.status() == "Ready" else "Unavailable"
+        """Load the configured offline model into Ollama's local memory at startup."""
+        if self.status() != "Ready":
+            return "Unavailable"
+        try:
+            self.client.post(
+                LOCAL + "/generate",
+                json={
+                    "model": self.cfg.model,
+                    "prompt": "Reply with the single word READY.",
+                    "stream": False,
+                    "keep_alive": "30m",
+                    "options": {
+                        "temperature": 0,
+                        "num_predict": 3,
+                        "num_thread": self.cfg.threads,
+                    },
+                },
+                timeout=60,
+            ).raise_for_status()
+            return "Warmed"
+        except httpx.HTTPError:
+            return "Warmup failed"
 
-    def _post_chat(self, payload):
-        if not self.token:
-            raise Problem("Set HF_TOKEN on the backend. The token needs Make calls to Inference Providers permission.")
-        options = payload.get("options", {})
-        body = {
-            "model": self.cfg.model,
-            "messages": payload["messages"],
-            "stream": False,
-            "temperature": options.get("temperature", 0),
-            "max_tokens": options.get("num_predict", 500),
-            "response_format": {"type": "json_object"},
-        }
-        response = self.client.post(
-            HF_CHAT_URL,
-            headers={"Authorization": "Bearer " + self.token},
-            json=body,
-            timeout=120,
-        )
-        if response.status_code in (401, 403):
-            raise Problem("Hugging Face rejected HF_TOKEN. Check its Inference Providers permission.")
-        if response.status_code in (402, 429):
-            raise Problem("Hugging Face inference credits or rate limits have been reached. Check your billing and usage.")
-        if response.status_code == 404:
-            raise Problem("The selected model has no active Inference Provider. Choose a model shown on the Hugging Face Inference Models page.")
-        response.raise_for_status()
-        return response.json()["choices"][0]["message"]["content"]
     def converse(self, question, language):
         """Unprivileged plain conversation. No reporting context or tool access."""
         payload = {
@@ -145,9 +147,18 @@ Return JSON with a single field answer containing only the final user-facing rep
         }
         with self.lock:
             if self.status() != "Ready":
-                raise Problem("Set HF_TOKEN on the backend to enable AI conversation. Direct report controls remain available.")
+                raise Problem(
+                    "Start local Ollama with "
+                    + self.cfg.model
+                    + " for conversation. Direct reports are available without it."
+                )
             try:
-                text = json.loads(self._post_chat(payload))["answer"].strip()
+                data = (
+                    self.client.post(LOCAL + "/chat", json=payload)
+                    .raise_for_status()
+                    .json()
+                )
+                text = json.loads(data["message"]["content"])["answer"].strip()
                 if not text or re.search(
                     r"(?i)\d|https?://|</?think>|let.s think|system prompt|the user asks|[%$€£]",
                     text.replace("GA4", ""),
@@ -158,7 +169,7 @@ Return JSON with a single field answer containing only the final user-facing rep
                 return text[:800]
             except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
                 raise Problem(
-                    "Hugging Face did not respond. Check your token, model availability and inference credits."
+                    "The local model didn’t respond. Check Ollama in Settings and try again."
                 ) from None
 
     def plan(self, question, context=None, source="", language=""):
@@ -219,7 +230,6 @@ Periods: today, yesterday, last7, last28, last30, this_week, last_week, this_mon
             "match",
             "account",
         ]
-        prompt += "\nReturn JSON matching this schema exactly: " + json.dumps(schema)
         payload = {
             "model": self.cfg.model,
             "stream": False,
@@ -240,14 +250,21 @@ Periods: today, yesterday, last7, last28, last30, this_week, last_week, this_mon
         with self.lock:
             state = self.status()
             if state != "Ready":
-                raise Problem("Hugging Face is not configured. Set HF_TOKEN on the backend. Direct reports remain available.")
+                raise Problem(
+                    f"Ollama · {state}. Start Ollama and install {self.cfg.model}. Direct reports remain available."
+                )
             try:
                 for attempt in range(2):
-                    msg = self._post_chat(payload)
-                    msg = msg.strip()
-                    if not msg and not attempt:
-                        payload["messages"][0]["content"] += " Valid JSON schema: " + json.dumps(schema)
-                        msg = self._post_chat(payload)
+                    response = self.client.post(LOCAL + "/chat", json=payload)
+                    if response.status_code == 400 and not attempt:
+                        payload["format"] = "json"
+                        payload["messages"][0]["content"] += (
+                            " Valid JSON schema: " + json.dumps(schema)
+                        )
+                        continue
+                    msg = (
+                        response.raise_for_status().json()["message"]["content"].strip()
+                    )
                     try:
                         msg = re.sub(
                             r"^<think>.*?</think>", "", msg, flags=re.S
@@ -305,7 +322,7 @@ Periods: today, yesterday, last7, last28, last30, this_week, last_week, this_mon
                         )
             except httpx.HTTPError:
                 raise Problem(
-                    "Hugging Face request failed. Check the token, model and provider credits."
+                    "Local Ollama request failed. Check the loaded model and available RAM."
                 ) from None
             except (KeyError, TypeError, ValueError, AttributeError):
                 raise Problem(

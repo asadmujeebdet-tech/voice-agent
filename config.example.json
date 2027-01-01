@@ -1,5 +1,5 @@
 {
-  "model": "deepseek-ai/DeepSeek-V4.1-Flash:cheapest",
+  "model": "qwen3:4b",
   "threads": 4,
   "whisper": "small",
   "ads_version": "v26",
