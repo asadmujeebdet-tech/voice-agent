@@ -147,12 +147,7 @@ Return JSON with a single field answer containing only the final user-facing rep
             if self.status() != "Ready":
                 raise Problem("Set HF_TOKEN on the backend to enable AI conversation. Direct report controls remain available.")
             try:
-                data = (
-                    self._post_chat(payload)
-                    .raise_for_status()
-                    .json()
-                )
-                text = json.loads(data["message"]["content"])["answer"].strip()
+                text = json.loads(self._post_chat(payload))["answer"].strip()
                 if not text or re.search(
                     r"(?i)\d|https?://|</?think>|let.s think|system prompt|the user asks|[%$€£]",
                     text.replace("GA4", ""),
@@ -247,16 +242,11 @@ Periods: today, yesterday, last7, last28, last30, this_week, last_week, this_mon
                 raise Problem("Hugging Face is not configured. Set HF_TOKEN on the backend. Direct reports remain available.")
             try:
                 for attempt in range(2):
-                    response = self.client.post(LOCAL + "/chat", json=payload)
-                    if response.status_code == 400 and not attempt:
-                        payload["format"] = "json"
-                        payload["messages"][0]["content"] += (
-                            " Valid JSON schema: " + json.dumps(schema)
-                        )
-                        continue
-                    msg = (
-                        response.raise_for_status().json()["choices"][0]["message"]["content"].strip()
-                    )
+                    msg = self._post_chat(payload)
+                    msg = msg.strip()
+                    if not msg and not attempt:
+                        payload["messages"][0]["content"] += " Valid JSON schema: " + json.dumps(schema)
+                        msg = self._post_chat(payload)
                     try:
                         msg = re.sub(
                             r"^<think>.*?</think>", "", msg, flags=re.S
