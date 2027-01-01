@@ -1,0 +1,10 @@
+{
+  "model": "qwen3:4b",
+  "threads": 4,
+  "whisper": "small",
+  "ads_version": "v26",
+  "voices": {},
+  "publishers": [],
+  "prefetch_interval_minutes": 0,
+  "prefetch_ttl_seconds": 1800
+}

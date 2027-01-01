@@ -1,0 +1,4 @@
+-r requirements.txt
+faster-whisper==1.2.1
+piper-tts==1.9.3
+huggingface-hub==2.9.0
