@@ -1,7 +1,7 @@
 name: Voice Agent CI
 on:
   push:
-    branches: ["main", "phase-1-google-access", "huggingface-cloud"]
+    branches: ["main", "phase-1-google-access"]
   pull_request:
     branches: ["main"]
 permissions:
