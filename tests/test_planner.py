@@ -1,5 +1,4 @@
 import json
-import os
 import unittest
 
 import httpx
@@ -11,17 +10,13 @@ from agent.planner import Planner, Registry, detect
 class Routing(unittest.TestCase):
     def model(self, output):
         def handle(req):
-            self.assertEqual(req.url.path, "/v1/chat/completions")
-            self.assertEqual(req.headers.get("authorization"), "Bearer test-token")
-            body = json.loads(req.content)
-            self.assertEqual(body["model"], Settings().model)
-            self.assertEqual(body["response_format"]["type"], "json_object")
+            if req.url.path == "/api/tags":
+                return httpx.Response(200, json={"models": [{"name": "qwen3:4b"}]})
+            self.assertFalse(json.loads(req.content)["think"])
             return httpx.Response(
-                200,
-                json={"choices": [{"message": {"content": json.dumps(output)}}]},
+                200, json={"message": {"content": json.dumps(output)}}
             )
 
-        os.environ["HF_TOKEN"] = "test-token"
         return Planner(Settings(), httpx.Client(transport=httpx.MockTransport(handle)))
 
     def test_plans(self):
