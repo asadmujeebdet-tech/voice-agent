@@ -26,8 +26,6 @@ def main():
         "uvicorn",
         "websockets",
         "httpx",
-        "faster_whisper",
-        "piper_tts",
         "onnxruntime",
         "win32crypt",
     ):
