@@ -115,7 +115,7 @@ class Piper:
     @staticmethod
     def split_sentences(text):
         import re
-        return [x.strip() for x in re.split(r"(?<=[.!?])\\s+", text) if x.strip()] or [text]
+        return [x.strip() for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()] or [text]
 
     def speak_chunks(self, text, language):
         if language != "en":
