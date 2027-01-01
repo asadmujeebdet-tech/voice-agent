@@ -209,7 +209,7 @@ function App() {
       setScope("");
   }
   useEffect(() => {
-    void task("Checking local services", async () => {
+    void task("Checking AI services", async () => {
       await init();
       await load(false);
       void api<Accounts>("refresh", {})
@@ -247,7 +247,7 @@ function App() {
   async function speak(r: Report) {
     halt();
     if (!status?.voices.includes(r.spokenLanguage)) {
-      setError("No matching Piper voice installed. Showing the text answer.");
+      setError("Kokoro currently supports English speech only. Showing the text answer.");
       return;
     }
     const seq = playSeq.current;
@@ -353,7 +353,7 @@ function App() {
     }
     if (!status?.stt) {
       setError(
-        "Run Models.cmd to enable local Whisper. Typed questions remain available.",
+        "Set HF_TOKEN with Inference Providers permission to enable cloud Whisper. Typed questions remain available.",
       );
       return;
     }
@@ -364,7 +364,7 @@ function App() {
           (blob) => {
             stop.current = undefined;
             setRecording(false);
-            void task("Transcribing locally", async () => {
+            void task("Transcribing with Hugging Face", async () => {
               const r = await api<{ text: string }>(
                 "listen?language=" + lang,
                 blob,
@@ -679,12 +679,12 @@ function App() {
           <button className="engine" onClick={() => go("Settings")}>
             <div>
               <span
-                className={"dot " + (status?.ollama === "Ready" ? "" : "warn")}
+                className={"dot " + (status?.inference === "Ready" ? "" : "warn")}
               />
-              {status?.model || "Local model"}
+              {status?.model || "Qwen model"}
               <ChevronRight />
             </div>
-            <small>{status?.ollama || "Checking"} · CPU</small>
+            <small>{status?.inference || "Checking"} · Cloud</small>
           </button>
           <div className="private">
             <ShieldCheck />
@@ -1294,13 +1294,13 @@ function App() {
                   </button>
                 </div>
                 {[
-                  ["Ollama · " + status?.model, status?.ollama],
+                  ["Hugging Face · " + status?.model, status?.inference],
                   [
                     "Whisper · " + status?.whisper,
-                    status?.stt ? "Model files found" : "Run Models.cmd",
+                    status?.stt ? "Hugging Face ready" : "Set HF_TOKEN",
                   ],
                   [
-                    "Piper voice files",
+                    "Kokoro voice",
                     status?.voices.join(", ") || "Text fallback",
                   ],
                   [
@@ -1320,7 +1320,7 @@ function App() {
               <p>
                 Model and CPU preferences are in
                 %LOCALAPPDATA%\VoiceAgent\config.json. Restart after editing.
-                Only matching local voices are used.
+                Kokoro currently provides English speech only.
               </p>
             </section>
           )}

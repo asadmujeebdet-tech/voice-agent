@@ -66,8 +66,7 @@ class VoiceSessions:
         answer_task = None
         answer_turn = None
         last_partial = 0.0
-        vad_path = service.stt.path.parent / "silero_vad.onnx"
-        vad = create_vad(vad_path)
+        vad = create_vad(None)  # Cloud Whisper; use the built-in local VAD.
         cancelled = set()
         transcription_tasks = set()
         final_pending_turn = None
@@ -255,7 +254,7 @@ class VoiceSessions:
                         spoken_bytes = 0
                         silence = 0.0
                         speaking = False
-                        vad = create_vad(vad_path)
+                        vad = create_vad(None)
                         last_partial = time.monotonic()
                         await ws.send_json(
                             {"type": "state", "state": "listening", "turn_id": turn}
@@ -289,7 +288,7 @@ class VoiceSessions:
                         interim.clear()
                         silence = 0.0
                         speaking = False
-                        vad = create_vad(vad_path)
+                        vad = create_vad(None)
                         last_partial = time.monotonic()
                         await ws.send_json(
                             {"type": "state", "state": "listening", "turn_id": turn}
@@ -353,7 +352,7 @@ class VoiceSessions:
                     spoken_bytes = 0
                     silence = 0.0
                     speaking = False
-                    vad = create_vad(vad_path)
+                    vad = create_vad(None)
                     await ws.send_json(
                         {"type": "state", "state": "listening", "turn_id": turn}
                     )
@@ -405,7 +404,7 @@ class VoiceSessions:
                     spoken_bytes = 0
                     speaking = False
                     silence = 0.0
-                    vad = create_vad(vad_path)
+                    vad = create_vad(None)
                     continue
 
                 if active:
@@ -535,7 +534,7 @@ class VoiceSessions:
                         {
                             "type": "audio_start",
                             "turn_id": turn,
-                            "mime": "audio/wav",
+                            "mime": "audio/mpeg",
                             "chunks": len(sentences),
                         }
                     )

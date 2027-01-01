@@ -1,4 +1,4 @@
-"""Silero ONNX VAD with a deterministic adaptive-energy fallback."""
+"""Optional Silero ONNX VAD with a deterministic adaptive-energy fallback."""
 
 import math
 import struct
@@ -76,8 +76,11 @@ class SileroVAD:
 
 
 def create_vad(model_path):
-    path = Path(model_path)
-    if path.is_file():
+    if model_path:
+        path = Path(model_path)
+    else:
+        path = None
+    if path and path.is_file():
         try:
             return SileroVAD(path)
         except Exception:

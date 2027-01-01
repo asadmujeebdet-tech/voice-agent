@@ -1,8 +1,11 @@
-"""Voice adapters accept short PCM clips. Model downloads are setup-only."""
+"""Hosted Whisper and Kokoro adapters for browser audio and speech output."""
 
 import io
 import json
+import os
 import threading
+
+import httpx
 import wave
 from pathlib import Path
 from typing import Protocol
@@ -47,117 +50,116 @@ def pcm(data):
 
 
 class Whisper:
+    """Cloud speech recognition through Hugging Face Inference Providers."""
+
+    ENDPOINT = "https://router.huggingface.co/v1/audio/transcriptions"
+
     def __init__(self, cfg):
         self.cfg = cfg
-        self.path = HOME / "models" / cfg.whisper
+        self.client = httpx.Client(trust_env=False, timeout=120)
         self.lock = threading.Lock()
-        self.model = None
 
     def ready(self):
-        return all(
-            (self.path / f).is_file()
-            for f in ("model.bin", "config.json", "tokenizer.json")
-        )
+        return bool(os.getenv("HF_TOKEN", "").strip())
 
     def transcribe(self, data, language=""):
         if not self.ready():
-            raise Problem("Whisper model missing. Run Models.cmd to enable dictation.")
+            raise Problem("Hugging Face token missing. Set HF_TOKEN and restart Voice Agent.")
+        pcm(data)  # Validate the browser audio format and reject silence before upload.
+        token = os.getenv("HF_TOKEN", "").strip()
+        fields = {"model": self.cfg.whisper, "response_format": "json"}
+        if language:
+            fields["language"] = language
         with self.lock:
             try:
-                samples = pcm(data)
-                if self.model is None:
-                    from faster_whisper import WhisperModel
-
-                    self.model = WhisperModel(
-                        str(self.path),
-                        device="cpu",
-                        compute_type="int8",
-                        cpu_threads=self.cfg.threads,
-                        local_files_only=True,
-                    )
-                segments, info = self.model.transcribe(
-                    samples,
-                    beam_size=3,
-                    hotwords="Google Ads, AdMob, GA4, CTR, CPC, eCPM",
-                    vad_filter=True,
-                    language=language or None,
-                    condition_on_previous_text=False,
+                response = self.client.post(
+                    self.ENDPOINT,
+                    headers={"Authorization": "Bearer " + token},
+                    data=fields,
+                    files={"file": ("voice.wav", data, "audio/wav")},
+                    timeout=120,
                 )
-                text = " ".join(s.text.strip() for s in segments).strip()
+                if response.status_code in (401, 403):
+                    raise Problem("Hugging Face rejected the token or speech model permission.")
+                if response.status_code in (402, 429):
+                    raise Problem("Hugging Face inference credits or rate limit reached.")
+                if response.status_code == 404:
+                    raise Problem("Whisper is not currently available through your selected Inference Providers.")
+                response.raise_for_status()
+                result = response.json()
+                text = str(result.get("text", "")).strip()
+                detected = str(result.get("language") or language or "")
+                aliases = {
+                    "english": "en", "urdu": "ur", "punjabi": "pa",
+                    "hindi": "hi", "arabic": "ar", "german": "de",
+                    "spanish": "es", "french": "fr",
+                }
+                detected = aliases.get(detected.lower(), detected.lower())
+                if not detected or len(detected) not in (2, 3):
+                    from .planner import detect
+                    detected = detect(text)
             except Problem:
                 raise
-            except Exception:
-                raise Problem(
-                    "Local transcription failed. Check the speech install, model and language."
-                ) from None
+            except (httpx.HTTPError, ValueError, TypeError, KeyError):
+                raise Problem("Hugging Face Whisper transcription failed. Check model provider availability and try again.") from None
         if not text:
             raise Problem("No speech detected. Try again closer to the microphone.")
-        return {"text": text, "language": info.language}
+        return {"text": text, "language": detected}
 
 
 class Piper:
+    """Compatibility adapter for cloud Kokoro text-to-speech."""
+
+    ENDPOINT = "https://router.huggingface.co/v1/audio/speech"
+
     def __init__(self, cfg):
         self.cfg = cfg
+        self.client = httpx.Client(trust_env=False, timeout=120)
         self.lock = threading.Lock()
-        self.loaded = None
-        self.voice = None
 
     def available(self):
-        result = {}
-        for path in sorted((HOME / "voices").glob("*.onnx")) + [
-            Path(v) for v in self.cfg.voices.values()
-        ]:
-            try:
-                if (
-                    path.suffix != ".onnx"
-                    or not path.is_file()
-                    or not path.stat().st_size
-                ):
-                    continue
-                meta = json.loads(Path(str(path) + ".json").read_text("utf8"))
-                lang = meta["language"]["code"].split("_")[0].split("-")[0].lower()
-                if meta.get("phoneme_type", "espeak") != "espeak":
-                    continue
-                result[lang] = path
-            except (OSError, KeyError, TypeError, ValueError, AttributeError):
-                continue
-        return result
+        # Kokoro-82M is an English TTS model; don't advertise unsupported languages.
+        return {"en": self.cfg.tts_voice} if os.getenv("HF_TOKEN", "").strip() else {}
 
     @staticmethod
     def split_sentences(text):
         import re
-
-        return [x.strip() for x in re.split(r"(?<=[.!?۔؟])\s+", text) if x.strip()] or [
-            text
-        ]
+        return [x.strip() for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()] or [text]
 
     def speak_chunks(self, text, language):
-        """Synthesize independent sentence WAVs for sequential playback."""
-        path = self.available().get(language)
-        if not path:
-            raise Problem("No matching Piper voice. The answer is available as text.")
-        with self.lock:
-            try:
-                from piper_tts import PiperVoice
-
-                if self.loaded != path:
-                    self.voice = PiperVoice.load(path, use_cuda=False)
-                    self.loaded = path
-                chunks = []
-                for sentence in self.split_sentences(text):
-                    out = io.BytesIO()
-                    with wave.open(out, "wb") as f:
-                        self.voice.synthesize_wav(sentence, f)
-                    chunks.append(out.getvalue())
-                return chunks
-            except Exception:
-                raise Problem(
-                    "Piper could not load or use this voice. Text is still available."
-                ) from None
+        if language != "en":
+            raise Problem("Kokoro-82M currently provides English speech only. The answer is available as text.")
+        token = os.getenv("HF_TOKEN", "").strip()
+        if not token:
+            raise Problem("Hugging Face token missing. Set HF_TOKEN and restart Voice Agent.")
+        try:
+            response = self.client.post(
+                self.ENDPOINT,
+                headers={"Authorization": "Bearer " + token},
+                json={
+                    "model": self.cfg.tts_model,
+                    "input": text[:800],
+                    "voice": self.cfg.tts_voice,
+                },
+                timeout=120,
+            )
+            if response.status_code in (401, 403):
+                raise Problem("Hugging Face rejected the token or Kokoro model permission.")
+            if response.status_code in (402, 429):
+                raise Problem("Hugging Face inference credits or rate limit reached.")
+            if response.status_code == 404:
+                raise Problem("Kokoro is not currently available through your selected Inference Providers.")
+            response.raise_for_status()
+            if not response.content:
+                raise Problem("Kokoro returned empty audio. Check the provider and try again.")
+            return [response.content]
+        except Problem:
+            raise
+        except httpx.HTTPError:
+            raise Problem("Hugging Face Kokoro speech generation failed. Check provider availability and credits.") from None
 
     def speak(self, text, language):
-        chunks = self.speak_chunks(text, language)
-        return chunks[0] if len(chunks) == 1 else self._join_wavs(chunks)
+        return self.speak_chunks(text, language)[0]
 
     @staticmethod
     def _join_wavs(chunks):
