@@ -1,4 +1,5 @@
 import io
+import numpy
 import json
 import struct
 import sys
