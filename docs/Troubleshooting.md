@@ -4,7 +4,7 @@ Start with Health.cmd. A CHECK line identifies a missing prerequisite. Optional 
 
 | Symptom | What to do |
 | --- | --- |
-| Setup fails or no compatible wheel | Confirm 64-bit CPython 3.12 with py -3.12 --version. Extract to a short writable path. Check internet, available storage and the x64 Visual C++ runtime. Use Setup.cmd again after correcting the problem. |
+| Setup fails or no compatible wheel | Confirm 64-bit CPython 3.12 with py -3.12 --version. Extract to a short writable path. Check internet, available storage and the x64 Visual C++ runtime. If setup reports Permission denied for `.venv\Scripts\python.exe`, close any running Voice Agent processes and run Setup.cmd again; an existing Python environment is reused. |
 | Session closed or blank browser | Run Start.cmd. Use Enter in the running console for a fresh launch link, allow first-party cookies, and keep the exact 127.0.0.1 address. Use only one server. If the distribution is damaged, restore the ZIP or run Build.cmd. |
 | Port in use | Stop the previous instance before relaunch. Do not change just the callback or just the backend port. The same origin is used by the browser, OAuth and tests. |
 | Ollama offline or model missing | Start Ollama and check ollama list. Match the installed tag in config.json. Use a recent Ollama build with JSON schema support and local Qwen3. A first model load can be slow. Close memory-heavy apps. |

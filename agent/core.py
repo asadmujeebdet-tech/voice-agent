@@ -56,6 +56,7 @@ METRICS = {
     "realtime": ("users", "events"),
     "ads": (
         "spend",
+        "campaigns",
         "clicks",
         "impressions",
         "ctr",
@@ -100,6 +101,7 @@ class Plan(Strict):
         "key_events",
         "revenue",
         "spend",
+        "campaigns",
         "clicks",
         "impressions",
         "ctr",

@@ -21,6 +21,7 @@ SCOPES = {
     for k, v in {
         "ga4": "analytics.readonly",
         "admob": "admob.report",
+        "admob_readonly": "admob.readonly",
         "ads": "adwords",
     }.items()
 }
@@ -114,7 +115,14 @@ class OAuth:
                 "prompt": "select_account consent",
                 "state": state,
                 "scope": " ".join(
-                    ["openid", "email", SCOPES["ga4"], SCOPES["admob"], SCOPES["ads"]]
+                    [
+                        "openid",
+                        "email",
+                        SCOPES["ga4"],
+                        SCOPES["admob"],
+                        SCOPES["admob_readonly"],
+                        SCOPES["ads"],
+                    ]
                 ),
                 "code_challenge": challenge,
                 "code_challenge_method": "S256",
@@ -198,9 +206,12 @@ class OAuth:
             if key not in self.vault.ids():
                 raise Problem("Disconnected identity.")
             user = self.vault.get(key)
-            if SCOPES[source] not in user["scopes"]:
+            required = {
+                "admob": (SCOPES["admob"], SCOPES["admob_readonly"]),
+            }.get(source, (SCOPES[source],))
+            if not any(scope in user["scopes"] for scope in required):
                 raise Problem(
-                    f"Missing {source} permission. Reconnect and grant the required scope."
+                    f"Missing {source} permission (Google OAuth scope). Reconnect and grant the required scope."
                 )
             if force or self.tokens.get(key, ("", 0))[1] <= time.monotonic():
                 data = self.exchange(

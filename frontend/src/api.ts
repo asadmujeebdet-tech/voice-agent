@@ -112,6 +112,7 @@ export const metrics: Record<string, string[]> = {
   admob: ["revenue", "clicks", "impressions", "ctr", "ecpm"],
   ads: [
     "spend",
+    "campaigns",
     "clicks",
     "impressions",
     "ctr",
@@ -136,6 +137,7 @@ export const label = (s: string) =>
   (
     ({
       users: "Active users",
+      campaigns: "Campaigns",
       ctr: "CTR",
       cpc: "CPC",
       conversion_rate: "Conversion rate",

@@ -77,7 +77,7 @@ class Whisper:
                     )
                 segments, info = self.model.transcribe(
                     samples,
-                    beam_size=3,
+                    beam_size=1,
                     hotwords="Google Ads, AdMob, GA4, CTR, CPC, eCPM",
                     vad_filter=True,
                     language=language or None,

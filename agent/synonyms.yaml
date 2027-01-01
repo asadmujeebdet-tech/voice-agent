@@ -1,0 +1,16 @@
+en:
+  spend: cost
+  revenue: earnings
+  earnings: revenue
+  country: country
+  installs: app install conversion
+  users: active users
+ur:
+  kamai: revenue or earnings
+  kharcha: cost
+  mulk: country
+  users: active users
+ur-Latn:
+  kamai: revenue or earnings
+  kharcha: cost
+  mulk: country

@@ -514,12 +514,38 @@ class VoiceSessions:
                         "question": question,
                     }
                 )
-            if not autoplay or (
+            if not autoplay:
+                await ws.send_json({"type": "state", "state": "idle", "turn_id": turn})
+                return False
+            if (
                 hasattr(service.tts, "available")
                 and result.get("spokenLanguage", "en") not in service.tts.available()
             ):
-                await ws.send_json({"type": "state", "state": "idle", "turn_id": turn})
-                return False
+                available = (
+                    service.tts.available()
+                    if hasattr(service.tts, "available")
+                    else {}
+                )
+                if "en" in available:
+                    result["spokenLanguage"] = "en"
+                    await ws.send_json(
+                        {
+                            "type": "tts_fallback",
+                            "requested": language or "en",
+                            "spoken": "en",
+                            "turn_id": turn,
+                        }
+                    )
+                else:
+                    await ws.send_json(
+                        {
+                            "type": "tts_unavailable",
+                            "message": "No matching Piper voice is installed. The answer is available on screen.",
+                            "turn_id": turn,
+                        }
+                    )
+                    await ws.send_json({"type": "state", "state": "idle", "turn_id": turn})
+                    return False
             await ws.send_json({"type": "state", "state": "speaking", "turn_id": turn})
             text = " ".join(
                 filter(

@@ -129,7 +129,7 @@ Voice Agent uses Google OAuth to read reporting data from accounts the signed-in
 
 Keep the original OAuth JSON private. Imported client credentials and account tokens are stored locally; do not commit them to GitHub.
 
-Google Ads access may additionally require an approved Google Ads developer token and appropriate account access. The app cannot grant itself access to Google accounts or properties.
+Google Ads access is controlled by the Google Cloud project that owns the OAuth Desktop client. Google Ads API Explorer/production access is applied for in that project; no developer token is requested or stored.
 
 ## Speech models
 
@@ -204,7 +204,7 @@ Run `Models.cmd` to install the configured local Whisper model. Install a compat
 
 ### Google account or report unavailable
 
-Confirm that the signed-in Google account has access to the relevant GA4 property, Google Ads account or AdMob publisher. Check enabled APIs, OAuth consent configuration and any required Google Ads developer token.
+Confirm that the signed-in Google account has access to the relevant GA4 property, Google Ads account or AdMob publisher. Check enabled APIs, OAuth consent configuration and the Google Ads API project access level.
 
 ## Security and deployment notes
 

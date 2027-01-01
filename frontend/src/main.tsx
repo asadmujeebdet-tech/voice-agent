@@ -70,6 +70,7 @@ const langs: Record<string, string> = {
 };
 const empty: Accounts = { resources: [], identities: [], notice: "" };
 type Entry = { q: string; r: Report };
+type ChatTurn = { id: string; question: string; report?: Report; failure?: string };
 function App() {
   const [page, setPage] = useState<string>(nav[0][0]),
     [menu, setMenu] = useState(false);
@@ -110,6 +111,8 @@ function App() {
     return () => window.clearInterval(meter);
   }, [recording]);
   const [lastQuestion, setLastQuestion] = useState("");
+  const [conversation, setConversation] = useState<ChatTurn[]>([]);
+  const voiceMessages = useRef<Map<number, string>>(new Map());
   const [portfolioPeriod, setPortfolioPeriod] = useState("last7");
   async function microphones() {
     if (navigator.mediaDevices?.enumerateDevices) {
@@ -165,13 +168,19 @@ function App() {
     }
     setSpeaking(false);
   }
-  async function task(state: string, fn: () => Promise<void>) {
+  async function task(
+    state: string,
+    fn: () => Promise<void>,
+    onError?: (error: Error) => void,
+  ) {
     setError("");
     setBusy(state);
     try {
       await fn();
     } catch (e) {
-      setError((e as Error).message);
+      const error = e as Error;
+      setError(error.message);
+      onError?.(error);
     } finally {
       setBusy("");
     }
@@ -283,6 +292,13 @@ function App() {
     setActive(undefined);
     const asked = clarification ? lastQuestion : question;
     if (!clarification) setLastQuestion(question);
+    const turnId = crypto.randomUUID();
+    if (assistant && !plan) {
+      setConversation((turns) => [
+        ...turns,
+        { id: turnId, question: asked || question },
+      ]);
+    }
     setClarification(undefined);
     void task(
       plan
@@ -313,6 +329,11 @@ function App() {
           });
           setDraft("");
           setLastQuestion(r.resume_question || asked);
+          if (assistant && !plan) {
+            setConversation((turns) =>
+              turns.filter((turn) => turn.id !== turnId),
+            );
+          }
           setBusy("");
           return;
         }
@@ -320,12 +341,28 @@ function App() {
 
         const entry = { q: asked || page + " · " + r.range, r };
         setActive(entry);
+        if (assistant && !plan) {
+          setConversation((turns) =>
+            turns.map((turn) =>
+              turn.id === turnId ? { ...turn, report: r } : turn,
+            ),
+          );
+        }
         setHistory((h) => [entry, ...h].slice(0, 30));
         if (!plan) {
           setDraft(
             r.type === "message" && r.source === "Voice Agent" ? asked : "",
           );
           if (auto && status?.voices.includes(r.spokenLanguage)) void speak(r);
+        }
+      },
+      (error) => {
+        if (assistant && !plan) {
+          setConversation((turns) =>
+            turns.map((turn) =>
+              turn.id === turnId ? { ...turn, failure: error.message } : turn,
+            ),
+          );
         }
       },
     );
@@ -406,6 +443,12 @@ function App() {
             setDraft(event.text);
             setLastQuestion(event.text);
             setError("");
+            const id = "voice-" + event.turn_id;
+            voiceMessages.current.set(event.turn_id, id);
+            setConversation((turns) => [
+              ...turns,
+              { id, question: event.text },
+            ]);
           } else if (event.type === "clarification") {
             setClarification({
               question: event.question,
@@ -431,9 +474,26 @@ function App() {
             const entry = { q: event.question, r };
             setDraft("");
             setActive(entry);
+            const id = voiceMessages.current.get(event.turn_id);
+            voiceMessages.current.delete(event.turn_id);
+            setConversation((turns) => {
+              const found = id && turns.some((turn) => turn.id === id);
+              return found
+                ? turns.map((turn) => turn.id === id ? { ...turn, report: r } : turn)
+                : [...turns, { id: crypto.randomUUID(), question: event.question, report: r }];
+            });
             setHistory((h) => [entry, ...h].slice(0, 30));
             setClarification(undefined);
           } else if (event.type === "error") {
+            const id = voiceMessages.current.get(event.turn_id);
+            voiceMessages.current.delete(event.turn_id);
+            if (id) {
+              setConversation((turns) =>
+                turns.map((turn) =>
+                  turn.id === id ? { ...turn, failure: event.message } : turn,
+                ),
+              );
+            }
             audioQueue.current = [];
             queuePlaying.current = false;
             setSpeaking(false);
@@ -494,6 +554,8 @@ function App() {
   const clear = () => {
     void api("clear", {}).catch((e) => setError((e as Error).message));
     setHistory([]);
+    setConversation([]);
+    voiceMessages.current.clear();
     newSession(crypto.randomUUID());
     setActive(undefined);
     setDraft("");
@@ -514,6 +576,8 @@ function App() {
           setClarification(undefined);
           setActive(undefined);
           setError("");
+          setConversation([]);
+          voiceMessages.current.clear();
           newSession(crypto.randomUUID());
         }}
       >
@@ -570,7 +634,13 @@ function App() {
             ? "Stop listening"
             : "Use microphone"
       }
-      aria-label={recording ? "Stop recording" : "Dictate a question"}
+      aria-label={
+        recording
+          ? "Stop listening"
+          : mode === "voice"
+            ? "Start hands-free conversation"
+            : "Dictate a question"
+      }
       className={"mic " + (recording ? "record" : "")}
       onClick={toggle}
     >
@@ -600,7 +670,7 @@ function App() {
         ask(draft);
       }}
     >
-      {active && (
+      {assistant && (
         <button
           className="icon"
           type="button"
@@ -736,6 +806,7 @@ function App() {
                     go(page);
                     newSession(crypto.randomUUID());
                     setDraft("");
+                    setConversation([]);
                   }}
                 >
                   <MessageSquarePlus /> New chat
@@ -814,7 +885,7 @@ function App() {
               )}
             </section>
           )}
-          {assistant && !active && (
+          {assistant && !active && conversation.length === 0 && (
             <section className="home">
               <div className="eyebrow">MARKETING INTELLIGENCE</div>
               <h1>
@@ -931,24 +1002,43 @@ function App() {
               )}
             </section>
           )}
-          {active && (
+          {active && !assistant && (
             <div className="space-y-5 mt-6">
-              {assistant && (
-                <>
-                  <h2 dir="auto">{active.q}</h2>
-                  {voiceMode}
-                  {composer}
-                </>
-              )}
               <Result r={active.r} speak={speak} />
             </div>
+          )}
+          {assistant && conversation.length > 0 && (
+            <section className="chat-thread" aria-label="Conversation">
+              {conversation.map((turn) => (
+                <article className="chat-turn" key={turn.id}>
+                  <div className="chat-user" dir="auto">{turn.question}</div>
+                  {turn.report ? (
+                    <div className="chat-assistant">
+                      <Result r={turn.report} speak={speak} />
+                    </div>
+                  ) : turn.failure ? (
+                    <div className="chat-assistant chat-failure" role="alert">
+                      {turn.failure}
+                    </div>
+                  ) : (
+                    <div className="chat-assistant chat-pending" role="status">
+                      {busy || "Checking your Google accounts"}…
+                    </div>
+                  )}
+                </article>
+              ))}
+              {voiceMode}
+              {composer}
+            </section>
           )}
           {page === "Google Accounts" && (
             <section className="space-y-5">
               <h2>Connected identities</h2>
               <p>
                 Sign in through your browser. Accounts appear here automatically
-                after consent.
+                after consent. If Ads is missing, use Add or reconnect and grant
+                Google Ads access, then Refresh; this screen shows each source's
+                exact discovery error.
               </p>
               <div className="flex flex-wrap gap-3">
                 <button

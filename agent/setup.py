@@ -95,13 +95,8 @@ def main():
         folder.mkdir(exist_ok=True)
         print("Whisper download complete. Piper voices folder:", folder, flush=True)
         for voice in ("en_US-lessac-medium", "ur_PK-aegis_female-medium"):
-            if (
-                input(f"Download {voice}? Review its model license first [y/N] ")
-                .strip()
-                .lower()
-                == "y"
-            ):
-                download_voice(voice, folder)
+            print("Downloading local Piper voice:", voice, flush=True)
+            download_voice(voice, folder)
         print("Local speech model setup complete.", flush=True)
         return
     vault = Vault()

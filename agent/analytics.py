@@ -174,7 +174,11 @@ def analyze(batch, r, p, window, matched=None):
 def run(registry, p, r):
     with localcontext() as ctx:
         ctx.prec = 48
-        window, prior = periods(p, r.zone) if p.tool != "realtime" else (None, None)
+        window, prior = (
+            (None, None)
+            if p.tool == "realtime" or p.metric == "campaigns"
+            else periods(p, r.zone)
+        )
         batch = registry.read(p, r, window)
         values, rank, series, match = analyze(batch, r, p, window)
         if not values and not rank:
@@ -187,7 +191,7 @@ def run(registry, p, r):
                 + timestamp
                 + " UTC."
             )
-        if p.tool == "ads":
+        if p.tool == "ads" and p.metric != "campaigns":
             warnings.append(
                 "Conversion rate uses conversions / interactions. Recent conversions may change."
             )
@@ -245,9 +249,13 @@ def run(registry, p, r):
             "zone": r.zone,
             "currency": r.currency,
             "fetched": timestamp,
-            "range": " – ".join(map(str, window))
-            if window
-            else "Last 30 minutes · " + timestamp,
+            "range": (
+                "All non-removed campaigns"
+                if p.metric == "campaigns"
+                else " – ".join(map(str, window))
+                if window
+                else "Last 30 minutes · " + timestamp
+            ),
             "comparison": " – ".join(map(str, prior)) if prior else "",
             "plan": p.model_dump(),
             "cards": cards,

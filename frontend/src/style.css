@@ -747,6 +747,45 @@ summary {
 .modes + .composer {
   margin-top: 16px;
 }
+.chat-thread {
+  display: grid;
+  gap: 24px;
+  max-width: 980px;
+  margin: 30px auto 0;
+}
+.chat-turn {
+  display: grid;
+  gap: 14px;
+}
+.chat-user {
+  justify-self: end;
+  max-width: min(78%, 720px);
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px 20px 5px 20px;
+  background: #14232b;
+  color: #e8f4f3;
+  white-space: pre-wrap;
+}
+.chat-assistant {
+  min-width: 0;
+}
+.chat-assistant .results {
+  margin: 0;
+}
+.chat-pending,
+.chat-failure {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: #b7c8d5;
+}
+.chat-failure {
+  color: #ffb1a8;
+}
+.chat-thread .modes {
+  margin-top: 4px;
+}
 .panel select {
   max-width: 100%;
 }

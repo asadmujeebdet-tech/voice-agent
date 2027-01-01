@@ -25,6 +25,7 @@ def explain(result):
     title = w.get(
         p["metric"],
         {
+            "campaigns": "Non-removed campaigns",
             "ad_requests": "Ad requests",
             "matched_requests": "Matched requests",
             "match_rate": "Match rate",
@@ -49,7 +50,15 @@ def explain(result):
         "ur": f"اس مدت میں {title} {value} تھی",
         "pa": f"ਇਸ ਮਿਆਦ ਵਿੱਚ {title} {value} ਸੀ",
     }
-    lines = [sentence.get(lang, title + " · " + value)]
+    lines = [
+        {
+            "en": f"There were {value} non-removed campaigns",
+            "ur": f"غیر حذف شدہ مہمات کی تعداد {value} ہے",
+            "pa": f"ਨਾ ਹਟਾਈਆਂ ਮੁਹਿੰਮਾਂ ਦੀ ਗਿਣਤੀ {value} ਹੈ",
+        }.get(lang, title + " · " + value)
+        if p["metric"] == "campaigns"
+        else sentence.get(lang, title + " · " + value)
+    ]
     if result["comparison"]:
         lines.append(
             w["previous"] + " · " + (item["prior"] if item["prior"] != "—" else w["na"])

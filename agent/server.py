@@ -39,10 +39,19 @@ from .speech import Piper, Whisper
 from .realtime import VoiceSessions
 from .prefetch import PrefetchScheduler
 from .slots import has_period_mention, extract_slots
+from .field_catalog import CatalogStore
+from .query.spec import QuerySpec
+from .query.validate import validate_query
+from .query.execute import QueryExecutor
 
 
 def add_default_period_note(result, question, plan):
-    if not question or plan.period != "last7" or has_period_mention(question):
+    if (
+        not question
+        or plan.period != "last7"
+        or plan.metric == "campaigns"
+        or has_period_mention(question)
+    ):
         return result
     notes = {
         "en": "No period was specified, so I used the last 7 days. Ask for another period to change it.",
@@ -83,6 +92,12 @@ class CatalogUpdate(Strict):
 class Say(Strict):
     language: str = Field(pattern="^[a-z]{2,3}$")
     text: str = Field(min_length=1, max_length=800)
+
+
+class QueryRequest(Strict):
+    question: str = Field(default="", max_length=1200)
+    spec: dict | None = None
+    scope: str = Field(default="", max_length=150)
 
 
 def resolve_account_followup(answer, resources):
@@ -178,6 +193,8 @@ class Service:
         self.inventory_store = InventoryStore()
         self.inventory = self.inventory_store.load(self.auth.vault.ids())
         self.catalog = AccountCatalog()
+        self.field_catalog = CatalogStore()
+        self.query_executor = QueryExecutor(self.google)
         self.errors = {}
         self.context = {}
         self.notice = ""
@@ -285,6 +302,59 @@ class Service:
             self.errors = errors
             self.notice = ""
             self.inventory_store.save(found)
+            for resource in found:
+                try:
+                    if resource.source == "ga4":
+                        metadata = self.google.ga4_metadata(resource.owner, resource.id)
+                        fields = []
+                        for item in metadata.get("metrics", []):
+                            fields.append({
+                                "api_name": item.get("apiName"),
+                                "display_name": item.get("uiName", item.get("apiName", "")),
+                                "description": item.get("description", ""),
+                                "kind": "metric",
+                                "type": item.get("type", ""),
+                            })
+                        for item in metadata.get("dimensions", []):
+                            fields.append({
+                                "api_name": item.get("apiName"),
+                                "display_name": item.get("uiName", item.get("apiName", "")),
+                                "description": item.get("description", ""),
+                                "kind": "dimension",
+                                "type": item.get("type", ""),
+                            })
+                        if fields:
+                            self.field_catalog.replace("ga4", resource.id, fields)
+                    elif resource.source == "ads":
+                        field_rows = self.google.ads_fields(resource.owner, resource.id, resource.manager)
+                        fields = []
+                        for item in field_rows:
+                            name = item.get("name")
+                            if not name:
+                                continue
+                            fields.append({
+                                "api_name": name,
+                                "display_name": name,
+                                "description": item.get("description", ""),
+                                "kind": "metric" if name.startswith("metrics.") else "dimension",
+                                "filterable": item.get("isFilterable", False),
+                                "sortable": item.get("isSortable", False),
+                                "compatible_with": item.get("selectableWith", []),
+                            })
+                        if fields:
+                            self.field_catalog.replace("ads", resource.id, fields)
+                    elif resource.source == "admob":
+                        import json
+                        static = json.loads((ROOT / "agent" / "admob_fields.json").read_text("utf-8"))
+                        fields = []
+                        for report_name in ("network", "mediation"):
+                            for name in static[report_name]["dimensions"]:
+                                fields.append({"api_name": name, "display_name": name, "kind": "dimension"})
+                            for name in static[report_name]["metrics"]:
+                                fields.append({"api_name": name, "display_name": name, "kind": "metric"})
+                        self.field_catalog.replace("admob", resource.id, fields)
+                except Exception:
+                    continue
             # A temporary API outage must not delete aliases and groups.
             if not only and not any(errors.values()):
                 self.catalog.prune(found)
@@ -513,8 +583,28 @@ class Service:
                 raise Problem("Choose either a named account or an account group.")
         cross = multi and bool(a.plan) and scope == "__all__"
         if not choices and not cross:
+            details = []
+            if source == "ads":
+                owners = {r.owner for r in pool} or set(self.auth.vault.ids())
+                details = [
+                    issue
+                    for owner in owners
+                    for issue in self.errors.get(owner, [])
+                    if "ads" in issue.casefold()
+                ]
+            reason = (
+                " Ads discovery reported: " + " | ".join(details[:3])
+                if details
+                else (
+                    " Google did not discover an enabled Ads customer for this identity. "
+                    "Check that the Google Ads API is enabled, the OAuth account has Ads access, "
+                    "and the Cloud project has the required Google Ads API access level."
+                    if source == "ads"
+                    else ""
+                )
+            )
             raise Problem(
-                f"No accessible {LABELS[source]} resource in this selection. Check Google Accounts for permission details or change the picker."
+                f"No accessible {LABELS[source]} resource in this selection. Check Google Accounts for permission details or change the picker.{reason}"
             )
         if len(choices) > 1 and not multi:
             return self.account_choices(a, question, p, choices)
@@ -734,6 +824,15 @@ def create(s):
             raise Problem(s.notice)
         return {"ok": True}
 
+    @app.post("/api/voice/offer")
+    def voice_offer():
+        """Loopback-only signaling offer; media remains in the existing local session."""
+        return {
+            "transport": "small-web-rtc-compatible",
+            "fallback": "/api/voice",
+            "iceServers": [],
+        }
+
     @app.get("/")
     def root(req: Request):
         # Desktop OAuth uses the loopback root. Never serve the SPA at a code URL.
@@ -780,6 +879,28 @@ def create(s):
             s.context.clear()
             s.notice = ""
         return s.accounts()
+
+    @app.post("/api/query")
+    def query_api(a: QueryRequest):
+        if a.question:
+            return s.ask(Ask(question=a.question, scope=a.scope))
+        if not a.spec:
+            raise Problem("Send text or a query specification.")
+        spec = QuerySpec.model_validate(a.spec)
+        validate_query(spec, s.field_catalog)
+        r = next(
+            (
+                item
+                for item in s.inventory
+                if item.source == spec.source
+                and item.id == spec.resource
+            ),
+            None,
+        )
+        if not r:
+            raise Problem("The selected reporting resource is unavailable.")
+        manager = r.manager if spec.source == "ads" else ""
+        return s.query_executor.execute(r.owner, spec, manager)
 
     @app.post("/api/report")
     def report(a: Ask):

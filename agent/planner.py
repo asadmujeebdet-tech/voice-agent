@@ -101,7 +101,7 @@ class Planner:
                     "model": self.cfg.model,
                     "prompt": "Reply with the single word READY.",
                     "stream": False,
-                    "keep_alive": "30m",
+                    "keep_alive": -1,
                     "options": {
                         "temperature": 0,
                         "num_predict": 3,
@@ -120,7 +120,7 @@ class Planner:
             "model": self.cfg.model,
             "stream": False,
             "think": False,
-            "keep_alive": "30m",
+            "keep_alive": -1,
             "format": {
                 "type": "object",
                 "properties": {"answer": {"type": "string", "maxLength": 650}},
@@ -245,7 +245,7 @@ Periods: today, yesterday, last7, last28, last30, this_week, last_week, this_mon
                 "num_predict": 420,
                 "num_thread": self.cfg.threads,
             },
-            "keep_alive": "30m",
+            "keep_alive": -1,
         }
         with self.lock:
             state = self.status()

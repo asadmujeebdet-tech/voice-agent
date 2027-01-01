@@ -1,0 +1,14 @@
+{
+  "network": {
+    "dimensions": ["DATE", "WEEK", "MONTH", "APP", "AD_UNIT", "AD_TYPE", "FORMAT", "COUNTRY", "PLATFORM", "OS_VERSION", "SDK_VERSION", "APP_VERSION", "SERVING_RESTRICTION"],
+    "metrics": ["AD_REQUESTS", "MATCHED_REQUESTS", "MATCH_RATE", "IMPRESSIONS", "SHOW_RATE", "CLICKS", "CTR", "ESTIMATED_EARNINGS", "IMPRESSION_RPM"]
+  },
+  "mediation": {
+    "dimensions": ["DATE", "WEEK", "MONTH", "APP", "AD_UNIT", "AD_TYPE", "FORMAT", "COUNTRY", "PLATFORM", "OS_VERSION", "SDK_VERSION", "APP_VERSION", "SERVING_RESTRICTION", "AD_SOURCE", "AD_SOURCE_INSTANCE", "MEDIATION_GROUP"],
+    "metrics": ["AD_REQUESTS", "MATCHED_REQUESTS", "MATCH_RATE", "IMPRESSIONS", "SHOW_RATE", "CLICKS", "CTR", "ESTIMATED_EARNINGS", "IMPRESSION_RPM", "OBSERVED_ECPM"],
+    "incompatible": [
+      "Do not mix network-only and mediation-only dimensions or metrics.",
+      "Mediation report used for ad-network or mediated earnings questions."
+    ]
+  }
+}

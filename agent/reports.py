@@ -202,6 +202,21 @@ class Reports:
         return out
 
     def ads(self, r, p, window):
+        if p.metric == "campaigns":
+            query = (
+                "SELECT customer.currency_code, customer.time_zone, campaign.id, "
+                "campaign.name, campaign.status FROM campaign "
+                "WHERE campaign.status != 'REMOVED'"
+            )
+            rows = self.g.search(r.owner, r.id, query, r.manager)
+            ids = set()
+            for row in rows:
+                check_meta(r, row["customer"]["currencyCode"], row["customer"]["timeZone"])
+                ids.add(str(row["campaign"]["id"]))
+            return Batch(
+                r.currency,
+                [Row("", "total", "All non-removed campaigns", {"campaigns": number(len(ids))})],
+            )
         query = (
             "SELECT customer.currency_code, customer.time_zone, segments.date, campaign.id, campaign.name, "
             "campaign.app_campaign_setting.app_id, metrics.cost_micros, metrics.impressions, metrics.clicks, "

@@ -15,7 +15,10 @@ export type VoiceEvent =
   | { type: "audio_start"; mime: string; turn_id: number; chunks?: number }
   | { type: "audio_chunk"; index: number; turn_id: number }
   | { type: "audio_end"; turn_id: number }
-  | { type: "error"; message: string; turn_id: number };
+  | { type: "error"; message: string; turn_id: number }
+  | { type: "thinking_cue"; text: string; turn_id: number }
+  | { type: "tts_fallback"; requested: string; spoken: string; turn_id: number }
+  | { type: "tts_unavailable"; message: string; turn_id: number };
 
 export async function startStreaming(
   onEvent: (event: VoiceEvent) => void,

@@ -7,9 +7,9 @@ from unittest.mock import Mock, patch
 from fastapi.testclient import TestClient
 
 from agent.auth import OAuth
-from agent.core import ORIGIN, Plan, Settings
+from agent.core import ORIGIN, Plan, Problem, Settings
 from agent.reports import Batch, Row, number
-from agent.server import Service, create
+from agent.server import Ask, Service, create
 
 from .test_auth import Memory
 from .test_google import account
@@ -87,6 +87,13 @@ class App(unittest.TestCase):
         res = self.client.post("/api/report", json={"plan": {"tool": "admob"}})
         self.assertEqual(res.status_code, 400)
         self.assertNotIn("sensitive-fixture", res.text)
+
+    def test_ads_missing_resource_explains_discovery_requirements(self):
+        with self.assertRaises(Problem) as context:
+            self.s.ask(
+                Ask(plan=Plan(tool="ads", metric="spend"))
+            )
+        self.assertIn("Google Ads API is enabled", str(context.exception))
 
     def test_session(self):
         self.s.registry.readers["admob"] = lambda r, p, w: Batch(

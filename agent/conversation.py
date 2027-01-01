@@ -38,6 +38,15 @@ def request_plan(service, question, previous, selected, lang, resources):
     q = ALL.sub(" ", question).strip()
     slots = extract_slots(q)
     language = lang or detect(q, (previous or {}).get("language", "en"))
+    if re.search(r"(?i)\b(?:how many|number of|count|total)\b.*\bcampaigns?\b|\bcampaigns?\b.*\b(?:how many|count)\b", q):
+        return Plan(
+            tool="ads",
+            metric="campaigns",
+            group="total",
+            action="summary",
+            period="last7",
+            language=language,
+        )
     # Greetings, definitions and help use a separate channel with no access to tools or account data.
     conversational = re.match(
         r"(?i)^(?:hi|hello|hey|salam|assalam(?:u| o) alaikum|thanks|thank you|سلام|ہیلو|how are you|what can you do|who are you|help)\b",

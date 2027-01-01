@@ -4,13 +4,15 @@ cd /d "%~dp0"
 set "PYTHONUTF8=1"
 set "PYTHONPATH="
 if exist ".venv\voice-agent-ready-v2" del /q ".venv\voice-agent-ready-v2"
-where py >nul 2>&1
-if errorlevel 1 (
-    python -m venv .venv
-) else (
-    py -3.12 -m venv .venv
+if not exist ".venv\Scripts\python.exe" (
+    where py >nul 2>&1
+    if errorlevel 1 (
+        python -m venv .venv
+    ) else (
+        py -3.12 -m venv .venv
+    )
+    if errorlevel 1 goto fail
 )
-if errorlevel 1 goto fail
 ".venv\Scripts\python.exe" -c "import sys,struct; assert sys.version_info[:2]==(3,12) and struct.calcsize('P')==8"
 if errorlevel 1 goto fail
 ".venv\Scripts\python.exe" -m pip install --only-binary=:all: -r speech.txt -c constraints.txt

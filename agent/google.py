@@ -123,6 +123,20 @@ class Google:
             body["pageToken"] = reply["nextPageToken"]
         raise Problem("Ads report too large. Narrow the dates.")
 
+    def ga4_metadata(self, owner, property_id):
+        if not re.fullmatch(r"[0-9]{1,20}", property_id):
+            raise Problem("Invalid GA4 property identifier.")
+        url = f"https://analyticsadmin.googleapis.com/v1beta/properties/{property_id}/metadata"
+        return self.request(owner, "ga4", url)
+
+    def ads_fields(self, owner, customer_id, manager=""):
+        if not re.fullmatch(r"[0-9]{1,20}", customer_id):
+            raise Problem("Invalid Ads customer identifier.")
+        url = self.ads + "googleAdsFields:search"
+        body = {"query": "SELECT name, category, data_type, is_selectable, is_filterable, is_sortable, selectable_with FROM google_ads_fields"}
+        reply = self.request(owner, "ads", url, body=body, manager=manager)
+        return reply.get("results", []) if isinstance(reply, dict) else []
+
     def discover(self, owner):
         found = {}
         issues = []
