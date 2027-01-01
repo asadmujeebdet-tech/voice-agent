@@ -664,10 +664,10 @@ def create(s):
     def status():
         return {
             "model": s.cfg.model,
-            "inference": s.planner.status(),
+            "ollama": s.planner.status(),
             "whisper": s.cfg.whisper,
             "stt": s.stt.ready(),
-            "tts_model": s.cfg.tts_model,
+            "silero_vad": (s.stt.path.parent / "silero_vad.onnx").is_file(),
             "voices": sorted(s.tts.available()),
             "languages": list(WORDS),
             "oauth": bool(s.auth.vault.get("client")),
@@ -821,7 +821,7 @@ def create(s):
 
     @app.post("/api/speak")
     def speak(a: Say):
-        return Response(s.tts.speak(a.text, a.language), media_type="audio/mpeg")
+        return Response(s.tts.speak(a.text, a.language), media_type="audio/wav")
 
     dist = ROOT / "frontend" / "dist"
     if dist.is_dir():
