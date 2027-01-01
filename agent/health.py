@@ -26,6 +26,9 @@ def main():
         "uvicorn",
         "websockets",
         "httpx",
+        "faster_whisper",
+        "piper_tts",
+        "onnxruntime",
         "win32crypt",
     ):
         try:
@@ -40,13 +43,13 @@ def main():
         "Run Build.cmd",
     )
     status = Planner(cfg).status()
-    check("Hugging Face Qwen " + cfg.model, status == "Ready", status)
-    check("Hugging Face Whisper " + cfg.whisper, Whisper(cfg).ready(), "Set HF_TOKEN")
+    check("Ollama " + cfg.model, status == "Ready", status)
+    check("Whisper " + cfg.whisper, Whisper(cfg).ready(), "Run Models.cmd")
     voices = sorted(Piper(cfg).available())
     check(
-        "Kokoro English voice " + ", ".join(voices),
+        "Piper candidate voices " + ", ".join(voices),
         bool(voices),
-        "Set HF_TOKEN and check Inference Providers access",
+        "Optional, text fallback enabled",
     )
     vault = Vault()
     check(

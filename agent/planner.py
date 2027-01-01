@@ -1,7 +1,6 @@
-"""Hugging Face Qwen proposes plans; only validated readers can execute reports."""
+"""Ollama can propose a plan. Only registered, validated readers can run it."""
 
 import json
-import os
 import re
 import threading
 from datetime import date
@@ -10,7 +9,7 @@ import httpx
 
 from .core import GROUPS, METRICS, Plan, Problem
 
-HF_CHAT = "https://router.huggingface.co/v1/chat/completions"
+LOCAL = "http://127.0.0.1:11434/api"
 
 
 def detect(text, fallback="en"):
@@ -76,75 +75,102 @@ class Planner:
         self.lock = threading.Lock()
 
     def status(self):
-        return "Ready" if os.getenv("HF_TOKEN") else "Token missing"
-
-    def _completion(self, messages, temperature=0, max_tokens=420, json_mode=False):
-        token = os.getenv("HF_TOKEN", "").strip()
-        if not token:
-            raise Problem("Hugging Face token missing. Set HF_TOKEN and restart Voice Agent.")
-        payload = {
-            "model": self.cfg.model,
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-        }
-        if json_mode:
-            payload["response_format"] = {"type": "json_object"}
-        response = self.client.post(
-            HF_CHAT,
-            headers={"Authorization": "Bearer " + token},
-            json=payload,
-            timeout=120,
-        )
-        if response.status_code in (401, 403):
-            raise Problem("Hugging Face rejected the token or model permission. Check HF_TOKEN and Inference Providers access.")
-        if response.status_code in (402, 429):
-            raise Problem("Hugging Face inference credits or rate limit reached. Check your Inference Providers billing and limits.")
-        if response.status_code == 404:
-            raise Problem("The configured Qwen model is not available through Hugging Face Inference Providers.")
-        response.raise_for_status()
-        content = response.json()["choices"][0]["message"]["content"]
-        if isinstance(content, list):
-            content = "".join(x.get("text", "") for x in content if isinstance(x, dict))
-        if not isinstance(content, str) or not content.strip():
-            raise ValueError("Empty model response")
-        return content.strip()
+        try:
+            models = (
+                self.client.get(LOCAL + "/tags", timeout=2)
+                .raise_for_status()
+                .json()["models"]
+            )
+            for m in models:
+                if m["name"] in [self.cfg.model, self.cfg.model + ":latest"]:
+                    if m.get("remote_host") or m.get("remote_model"):
+                        return "Remote models blocked"
+                    return "Ready"
+            return "Model missing"
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            return "Offline"
 
     def warmup(self):
-        """Verify hosted model access without retaining prompts or responses."""
+        """Load the configured offline model into Ollama's local memory at startup."""
         if self.status() != "Ready":
             return "Unavailable"
         try:
-            self._completion([{"role": "user", "content": "Reply with READY only."}], max_tokens=8)
-            return "Ready"
-        except (httpx.HTTPError, Problem, KeyError, ValueError, TypeError):
-            return "Check model access"
+            self.client.post(
+                LOCAL + "/generate",
+                json={
+                    "model": self.cfg.model,
+                    "prompt": "Reply with the single word READY.",
+                    "stream": False,
+                    "keep_alive": "30m",
+                    "options": {
+                        "temperature": 0,
+                        "num_predict": 3,
+                        "num_thread": self.cfg.threads,
+                    },
+                },
+                timeout=60,
+            ).raise_for_status()
+            return "Warmed"
+        except httpx.HTTPError:
+            return "Warmup failed"
 
     def converse(self, question, language):
-        """Unprivileged conversation. No reporting context or tool access."""
-        messages = [
-            {
-                "role": "system",
-                "content": f"""You are Voice Agent, a marketing analytics assistant. Reply briefly in language {language}.
-You can explain concepts and help with using the app. In this mode you cannot see accounts or perform actions.
-Do not give account figures, performance claims or example data. Never request secrets. Avoid numbers and URLs.
-For private data direct the user to connect Google Accounts and ask about a metric. Supported sources are AdMob, Google Ads and Google Analytics.
-Return JSON with a single field answer containing only the final user-facing reply. Use at most three sentences.""",
+        """Unprivileged plain conversation. No reporting context or tool access."""
+        payload = {
+            "model": self.cfg.model,
+            "stream": False,
+            "think": False,
+            "keep_alive": "30m",
+            "format": {
+                "type": "object",
+                "properties": {"answer": {"type": "string", "maxLength": 650}},
+                "required": ["answer"],
+                "additionalProperties": False,
             },
-            {"role": "user", "content": question},
-        ]
+            "messages": [
+                {
+                    "role": "system",
+                    "content": f"""You are Voice Agent, a local marketing analytics assistant. Reply briefly in language {language}.
+You can explain concepts and help with using the app. In this mode you cannot see any accounts or perform actions.
+Do not give account figures, performance claims or example data. Never request secrets. No numbers, URLs, markdown or tool calls.
+For private data direct the user to connect Google Accounts and ask about a metric. Supported sources are AdMob, Google Ads and Google Analytics.
+Return JSON with a single field answer containing only the final user-facing reply. Use at most three sentences. /no_think""",
+                },
+                {"role": "user", "content": question},
+            ],
+            "options": {
+                "temperature": 0.15,
+                "num_predict": 150,
+                "num_ctx": 4096,
+                "num_thread": self.cfg.threads,
+            },
+        }
         with self.lock:
+            if self.status() != "Ready":
+                raise Problem(
+                    "Start local Ollama with "
+                    + self.cfg.model
+                    + " for conversation. Direct reports are available without it."
+                )
             try:
-                raw = self._completion(messages, temperature=0.15, max_tokens=180, json_mode=True)
-                data = json.loads(re.sub(r"^\s*<think>.*?</think>", "", raw, flags=re.S).strip())
-                text = data["answer"].strip()
-                if not text or re.search(r"(?i)https?://|</?think>|let.s think|system prompt|the user asks", text):
-                    raise Problem("I couldn't verify that explanation. Ask for a report to retrieve actual figures.")
+                data = (
+                    self.client.post(LOCAL + "/chat", json=payload)
+                    .raise_for_status()
+                    .json()
+                )
+                text = json.loads(data["message"]["content"])["answer"].strip()
+                if not text or re.search(
+                    r"(?i)\d|https?://|</?think>|let.s think|system prompt|the user asks|[%$€£]",
+                    text.replace("GA4", ""),
+                ):
+                    raise Problem(
+                        "I couldn't verify that explanation. Ask for a report to retrieve actual figures."
+                    )
                 return text[:800]
-            except Problem:
-                raise
             except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
-                raise Problem("Hugging Face chat failed. Check your token, model access and Inference Providers credits.") from None
+                raise Problem(
+                    "The local model didn’t respond. Check Ollama in Settings and try again."
+                ) from None
 
     def plan(self, question, context=None, source="", language=""):
         spec = {
@@ -204,50 +230,104 @@ Periods: today, yesterday, last7, last28, last30, this_week, last_week, this_mon
             "match",
             "account",
         ]
-        prompt += "\nReturn exactly one JSON object matching this schema. Do not include markdown or explanations: " + json.dumps(schema)
-        messages = [
-            {"role": "system", "content": prompt},
-            {"role": "user", "content": question},
-        ]
+        payload = {
+            "model": self.cfg.model,
+            "stream": False,
+            "think": False,
+            "format": schema,
+            "messages": [
+                {"role": "system", "content": prompt},
+                {"role": "user", "content": question},
+            ],
+            "options": {
+                "temperature": 0,
+                "num_ctx": 4096,
+                "num_predict": 420,
+                "num_thread": self.cfg.threads,
+            },
+            "keep_alive": "30m",
+        }
         with self.lock:
-            if self.status() != "Ready":
-                raise Problem("Hugging Face token missing. Set HF_TOKEN and restart Voice Agent. Direct reports remain available.")
+            state = self.status()
+            if state != "Ready":
+                raise Problem(
+                    f"Ollama · {state}. Start Ollama and install {self.cfg.model}. Direct reports remain available."
+                )
             try:
                 for attempt in range(2):
-                    raw = self._completion(messages, temperature=0, max_tokens=520, json_mode=True)
-                    raw = re.sub(r"^\s*<think>.*?</think>", "", raw, flags=re.S).strip()
+                    response = self.client.post(LOCAL + "/chat", json=payload)
+                    if response.status_code == 400 and not attempt:
+                        payload["format"] = "json"
+                        payload["messages"][0]["content"] += (
+                            " Valid JSON schema: " + json.dumps(schema)
+                        )
+                        continue
+                    msg = (
+                        response.raise_for_status().json()["message"]["content"].strip()
+                    )
                     try:
-                        data = json.loads(raw)
+                        msg = re.sub(
+                            r"^<think>.*?</think>", "", msg, flags=re.S
+                        ).strip()
+                        msg = re.sub(r"^```(?:json)?|```$", "", msg).strip()
+                        data = json.loads(msg)
                         if not isinstance(data, dict):
                             raise ValueError
-                        for key in ("match", "account", "compare_start", "compare_end", "start", "end"):
+                        for key in (
+                            "match",
+                            "account",
+                            "compare_start",
+                            "compare_end",
+                            "start",
+                            "end",
+                        ):
                             if data.get(key) in (None, "null", "none"):
                                 data.pop(key, None)
                         if data.get("tool") == "ga4" and data.get("period") == "now":
                             data["tool"] = "realtime"
-                        rank = re.search(r"(?i)\b(?:top|bottom|which|best|worst|highest|lowest)\s+([0-9]{1,3})\b", question)
+                        rank = re.search(
+                            r"(?i)\b(?:top|bottom|which|best|worst|highest|lowest)\s+([0-9]{1,3})\b",
+                            question,
+                        )
                         if rank and data.get("action") == "rank":
                             data["limit"] = int(rank[1])
                         if data.get("tool") != "clarify":
                             if fields["compare"]["enum"] == ["none"]:
-                                data.update(compare="none", compare_start="", compare_end="")
+                                data.update(
+                                    compare="none", compare_start="", compare_end=""
+                                )
                             if len(fields["period"]["enum"]) == 1:
                                 data.update(period=slots["period"], start="", end="")
-                            days = re.search(r"(?i)\b(?:last|past|previous)\s+([0-9]{1,3})\s+days?\b", question)
+                            days = re.search(
+                                r"(?i)\b(?:last|past|previous)\s+([0-9]{1,3})\s+days?\b",
+                                question,
+                            )
                             if days and not slots["period"]:
-                                data.update(period="rolling", days=int(days[1]), start="", end="")
+                                data.update(
+                                    period="rolling",
+                                    days=int(days[1]),
+                                    start="",
+                                    end="",
+                                )
                         plan = Plan.model_validate(data)
                         break
                     except ValueError:
                         if attempt:
                             raise
-                        messages.append({"role": "user", "content": "Return corrected valid JSON only. Use only allowed schema values. If unsure, choose clarify."})
-            except Problem:
-                raise
+                        payload["messages"].append(
+                            {
+                                "role": "user",
+                                "content": "The previous object failed validation. Use a compatible metric, source, period and group. Leave unused dates empty. If unsure use clarify.",
+                            }
+                        )
             except httpx.HTTPError:
-                raise Problem("Hugging Face inference request failed. Check connectivity, token permissions and provider credits.") from None
+                raise Problem(
+                    "Local Ollama request failed. Check the loaded model and available RAM."
+                ) from None
             except (KeyError, TypeError, ValueError, AttributeError):
-                raise Problem("Invalid Qwen response. Specify one source, metric and time range.") from None
+                raise Problem(
+                    "Invalid model response. Specify one source, metric and time range."
+                ) from None
         for key in ("account", "match"):
             word = getattr(plan, key)
             if (

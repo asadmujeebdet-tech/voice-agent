@@ -20,8 +20,7 @@ export type Accounts = {
 };
 export type Status = {
   model: string;
-  inference: string;
-  tts_model?: string;
+  ollama: string;
   whisper: string;
   stt: boolean;
   silero_vad?: boolean;
