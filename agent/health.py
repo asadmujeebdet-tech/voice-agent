@@ -26,7 +26,6 @@ def main():
         "uvicorn",
         "websockets",
         "httpx",
-        "onnxruntime",
         "win32crypt",
     ):
         try:
