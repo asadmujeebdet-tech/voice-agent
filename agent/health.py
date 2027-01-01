@@ -43,13 +43,13 @@ def main():
         "Run Build.cmd",
     )
     status = Planner(cfg).status()
-    check("Ollama " + cfg.model, status == "Ready", status)
-    check("Whisper " + cfg.whisper, Whisper(cfg).ready(), "Run Models.cmd")
+    check("Hugging Face Qwen " + cfg.model, status == "Ready", status)
+    check("Hugging Face Whisper " + cfg.whisper, Whisper(cfg).ready(), "Set HF_TOKEN")
     voices = sorted(Piper(cfg).available())
     check(
-        "Piper candidate voices " + ", ".join(voices),
+        "Kokoro English voice " + ", ".join(voices),
         bool(voices),
-        "Optional, text fallback enabled",
+        "Set HF_TOKEN and check Inference Providers access",
     )
     vault = Vault()
     check(
