@@ -3,8 +3,6 @@ import struct
 import wave
 from unittest import TestCase, mock
 
-import httpx
-
 from agent.core import Problem, Settings
 from agent.speech import Piper, Whisper, pcm
 
@@ -27,11 +25,11 @@ class Audio(TestCase):
 
         with mock.patch.dict("os.environ", {"HF_TOKEN": "test-token"}):
             engine = Whisper(Settings())
-            engine.client.post = mock.Mock(
-                return_value=httpx.Response(
-                    200, json={"text": "Hello", "language": "english"}
-                )
-            )
+            response = mock.Mock()
+            response.status_code = 200
+            response.json.return_value = {"text": "Hello", "language": "english"}
+            response.raise_for_status.return_value = None
+            engine.client.post = mock.Mock(return_value=response)
             result = engine.transcribe(self.wav(1400))
             self.assertEqual(result, {"text": "Hello", "language": "en"})
             self.assertEqual(
