@@ -20,7 +20,7 @@ export type Accounts = {
 };
 export type Status = {
   model: string;
-  ollama: string;
+  huggingface: string;
   whisper: string;
   stt: boolean;
   silero_vad?: boolean;
