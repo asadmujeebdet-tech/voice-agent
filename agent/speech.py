@@ -88,7 +88,16 @@ class Whisper:
                 response.raise_for_status()
                 result = response.json()
                 text = str(result.get("text", "")).strip()
-                detected = str(result.get("language") or language or "en")
+                detected = str(result.get("language") or language or "")
+                aliases = {
+                    "english": "en", "urdu": "ur", "punjabi": "pa",
+                    "hindi": "hi", "arabic": "ar", "german": "de",
+                    "spanish": "es", "french": "fr",
+                }
+                detected = aliases.get(detected.lower(), detected.lower())
+                if not detected or len(detected) not in (2, 3):
+                    from .planner import detect
+                    detected = detect(text)
             except Problem:
                 raise
             except (httpx.HTTPError, ValueError, TypeError, KeyError):
