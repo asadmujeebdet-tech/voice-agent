@@ -71,7 +71,7 @@ export async function startStreaming(
     if (closed) return;
     if (typeof e.data !== "string") {
       if (audioNext && pendingAudioTurn >= latestTurn)
-        onAudio(e.data, pendingAudioTurn);
+        onAudio(new Blob([e.data], { type: "audio/mpeg" }), pendingAudioTurn);
       audioNext = false;
       return;
     }
