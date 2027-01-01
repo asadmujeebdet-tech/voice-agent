@@ -219,7 +219,7 @@ Periods: today, yesterday, last7, last28, last30, this_week, last_week, this_mon
             "match",
             "account",
         ]
-        prompt += "\\nReturn JSON matching this schema exactly: " + json.dumps(schema)
+        prompt += "\nReturn JSON matching this schema exactly: " + json.dumps(schema)
         payload = {
             "model": self.cfg.model,
             "stream": False,
