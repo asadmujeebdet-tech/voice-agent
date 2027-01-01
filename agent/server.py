@@ -664,7 +664,7 @@ def create(s):
     def status():
         return {
             "model": s.cfg.model,
-            "ollama": s.planner.status(),
+            "huggingface": s.planner.status(),
             "whisper": s.cfg.whisper,
             "stt": s.stt.ready(),
             "silero_vad": (s.stt.path.parent / "silero_vad.onnx").is_file(),

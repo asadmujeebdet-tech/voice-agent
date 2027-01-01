@@ -1,5 +1,6 @@
 """Data contracts shared by the model, UI and report engine."""
 
+import json
 import os
 import re
 from datetime import date, datetime, timedelta
@@ -23,7 +24,7 @@ class Strict(BaseModel):
 
 
 class Settings(Strict):
-    model: str = Field(default="qwen3:4b", pattern=r"^[a-zA-Z0-9._:-]{1,80}$")
+    model: str = Field(default="deepseek-ai/DeepSeek-V4.1-Flash:cheapest", pattern=r"^[a-zA-Z0-9._:/-]{1,180}$")
     threads: int = Field(default=4, ge=1, le=12)
     whisper: Literal["tiny", "base", "small", "medium", "large-v3-turbo"] = "small"
     ads_version: str = Field(default="v26", pattern=r"^v[1-9][0-9]$")
@@ -36,19 +37,19 @@ class Settings(Strict):
     def safety(self):
         if any(not re.fullmatch(r"pub-\d{16}", p) for p in self.publishers):
             raise ValueError("Invalid publisher ID")
-        if "cloud" in self.model.lower():
-            raise ValueError("Choose an offline model")
         return self
 
 
 def settings():
     path = HOME / "config.json"
-    return Settings.model_validate_json(
-        path.read_bytes()
-        if path.exists()
-        else (ROOT / "config.example.json").read_bytes()
-    )
-
+    if not path.exists():
+        return Settings.model_validate_json((ROOT / "config.example.json").read_bytes())
+    data = json.loads(path.read_text(encoding="utf-8"))
+    # Migrate the former bundled Ollama default to the hosted model once.
+    if data.get("model") == "qwen3:4b":
+        data["model"] = Settings.model_fields["model"].default
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return Settings.model_validate(data)
 
 Source = Literal["ga4", "realtime", "admob", "ads", "clarify"]
 METRICS = {

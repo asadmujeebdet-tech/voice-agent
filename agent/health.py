@@ -43,7 +43,7 @@ def main():
         "Run Build.cmd",
     )
     status = Planner(cfg).status()
-    check("Ollama " + cfg.model, status == "Ready", status)
+    check("Hugging Face " + cfg.model, status == "Ready", status)
     check("Whisper " + cfg.whisper, Whisper(cfg).ready(), "Run Models.cmd")
     voices = sorted(Piper(cfg).available())
     check(
