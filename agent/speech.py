@@ -1,4 +1,4 @@
-"""Voice adapters accept short PCM clips. Model downloads are setup-only."""
+"""Hosted Whisper and Kokoro adapters for browser audio and speech output."""
 
 import io
 import json
