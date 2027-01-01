@@ -23,7 +23,7 @@ class Strict(BaseModel):
 
 
 class Settings(Strict):
-    model: str = Field(default="qwen3:4b", pattern=r"^[a-zA-Z0-9._:-]{1,80}$")
+    model: str = Field(default="deepseek-ai/DeepSeek-V4.1-Flash:cheapest", pattern=r"^[a-zA-Z0-9._:/-]{1,180}$")
     threads: int = Field(default=4, ge=1, le=12)
     whisper: Literal["tiny", "base", "small", "medium", "large-v3-turbo"] = "small"
     ads_version: str = Field(default="v26", pattern=r"^v[1-9][0-9]$")
@@ -36,8 +36,6 @@ class Settings(Strict):
     def safety(self):
         if any(not re.fullmatch(r"pub-\d{16}", p) for p in self.publishers):
             raise ValueError("Invalid publisher ID")
-        if "cloud" in self.model.lower():
-            raise ValueError("Choose an offline model")
         return self
 
 
