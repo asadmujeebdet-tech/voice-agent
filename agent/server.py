@@ -821,7 +821,7 @@ def create(s):
 
     @app.post("/api/speak")
     def speak(a: Say):
-        return Response(s.tts.speak(a.text, a.language), media_type="audio/wav")
+        return Response(s.tts.speak(a.text, a.language), media_type="audio/mpeg")
 
     dist = ROOT / "frontend" / "dist"
     if dist.is_dir():
