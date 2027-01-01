@@ -1,5 +1,6 @@
 """Data contracts shared by the model, UI and report engine."""
 
+import json
 import os
 import re
 from datetime import date, datetime, timedelta
@@ -41,12 +42,14 @@ class Settings(Strict):
 
 def settings():
     path = HOME / "config.json"
-    return Settings.model_validate_json(
-        path.read_bytes()
-        if path.exists()
-        else (ROOT / "config.example.json").read_bytes()
-    )
-
+    if not path.exists():
+        return Settings.model_validate_json((ROOT / "config.example.json").read_bytes())
+    data = json.loads(path.read_text(encoding="utf-8"))
+    # Migrate the former bundled Ollama default to the hosted model once.
+    if data.get("model") == "qwen3:4b":
+        data["model"] = Settings.model_fields["model"].default
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return Settings.model_validate(data)
 
 Source = Literal["ga4", "realtime", "admob", "ads", "clarify"]
 METRICS = {
