@@ -2,118 +2,93 @@
 
 A multilingual, voice-first marketing analytics assistant for **Google Ads, AdMob and Google Analytics 4 (GA4)**. Ask questions in English, Urdu, Roman Urdu and Punjabi, then retrieve reporting data through deterministic, read-only Google API integrations.
 
-## Architecture
+## AI models
 
-- **LLM:** Ollama running locally on your Windows PC. The default model is `qwen3:4b`.
-- **Speech recognition:** faster-whisper running locally.
-- **Voice activity detection:** local Silero VAD when its optional model is installed; otherwise the built-in detector.
-- **Text-to-speech:** Piper running locally with downloaded voice files.
+The hosted AI pipeline uses Hugging Face Inference Providers:
+
+| Role | Model | What it does |
+|---|---|---|
+| Chat and report planning | `Qwen/Qwen4-35B-A3B` | Understands typed or transcribed questions and proposes a constrained report plan |
+| Speech recognition (STT) | `openai/whisper-large-v3-turbo` | Converts microphone audio to text |
+| Speech generation (TTS) | `hexgrad/Kokoro-82M` | Converts English answers into audio |
+
+**Important language limitation:** Whisper is multilingual. Kokoro-82M is an English text-to-speech model, so Voice Agent currently speaks English answers aloud only. Urdu, Punjabi and other supported input languages can still be transcribed and answered as text.
+
+Hugging Face routes chat, speech recognition and speech generation through its Inference Providers network. Model/provider availability, credits, rate limits and pricing are controlled by Hugging Face and the selected provider. The model IDs in `config.example.json` are the defaults; verify that each model has a compatible Inference Provider enabled on its model page.
+
+## Architecture and security
+
+- **LLM:** Hugging Face Inference Providers using the OpenAI-compatible chat completions API.
+- **Speech recognition:** Hugging Face hosted Whisper endpoint.
+- **Text-to-speech:** Hugging Face hosted Kokoro endpoint.
+- **Voice activity detection:** local built-in detector; microphone audio is sent to Hugging Face for transcription.
 - **Backend:** Python 3.12, FastAPI and Uvicorn.
 - **Frontend:** Vite application in `frontend/`.
-- **Google access:** OAuth-based read-only reporting access. Credentials remain on your Windows machine.
+- **Google access:** OAuth-based read-only reporting access. Google credentials remain on your Windows machine.
 
-**No Hugging Face token or hosted LLM account is required.** Ollama downloads and runs the LLM model on your computer. The model is not sent to a hosted inference provider by this application. Your computer needs enough RAM and disk space for the selected model.
+The Hugging Face token is read from the Windows user environment variable `HF_TOKEN`. It is never placed in the frontend, application config, or source code. Do not commit it to GitHub or paste it into chat.
 
-The LLM only interprets language and proposes a constrained report plan. It does not receive Google credentials, execute SQL/GAQL, construct API URLs, or directly call Google APIs. Python validates the proposed plan and registered reporting readers retrieve the data.
+The LLM only interprets language and proposes a constrained report plan. It does not receive Google credentials, execute SQL/GAQL, construct Google API URLs, or directly call Google APIs. Python validates the proposed plan and registered reporting readers retrieve the data.
+
+**Privacy note:** chat prompts and microphone recordings used for inference are sent to Hugging Face and its selected inference provider. Do not use this hosted configuration for sensitive audio or text unless you are comfortable with the providers' applicable data policies.
 
 ## Requirements
 
 - Windows 10/11, 64-bit.
 - CPython **3.12 x64**.
 - Node.js and npm (used to build the frontend).
-- Internet connection for setup, model downloads and Google API access.
-- Ollama for Windows.
+- Internet connection.
+- Hugging Face account and a fine-grained access token with **Make calls to Inference Providers** permission.
 - Google Cloud OAuth Desktop application credentials for connecting Google reporting accounts.
 
-## Quick start
+## Hugging Face setup
+
+### 1. Create an access token
+
+1. Sign in at [Hugging Face](https://huggingface.co/).
+2. Open [Settings → Access Tokens](https://huggingface.co/settings/tokens).
+3. Create a **fine-grained** token.
+4. Enable permission to **Make calls to Inference Providers**.
+5. Copy the token. Treat it like a password.
+
+A normal read-only Hub token is not sufficient if it lacks Inference Providers permission. Hugging Face inference may require purchased credits or an eligible plan. Check [Inference Providers pricing](https://huggingface.co/docs/inference-providers/pricing).
+
+### 2. Save the token on Windows
+
+Open PowerShell and run the following command, replacing the placeholder with your actual token:
+
+```powershell
+setx HF_TOKEN "hf_your_actual_token_here"
+```
+
+Close the PowerShell window and open a **new** one so Windows loads the new user environment variable. Do not put the token in `config.json`, `.env`, frontend code, or a GitHub commit.
+
+To check that the variable exists without printing the secret:
+
+```powershell
+if ($env:HF_TOKEN) { "HF_TOKEN is configured" } else { "HF_TOKEN is missing" }
+```
+
+### 3. Confirm model provider availability
+
+Open each model page and check its **Inference Providers** section:
+
+- [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [openai/whisper-large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo)
+- [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
+
+Qwen4-35B-A3B is the chat model. Whisper must be available for automatic speech recognition, and Kokoro must be available for text-to-speech. Availability may vary by provider and account.
+
+## Install and run on Windows
 
 1. Clone or download this repository.
 2. Install CPython 3.12 x64 and Node.js.
-3. Run `Setup.cmd` and wait for dependency installation, frontend build and automated tests.
-4. Run `Start.cmd`.
-5. On first launch, the launcher checks whether Ollama is installed and running. If it is missing, it offers to open the official Ollama download page. If the configured model is missing, it offers to download it.
-6. Wait for the model download to finish, then use Voice Agent.
+3. Configure `HF_TOKEN` as described above.
+4. Run `Setup.cmd` and wait for dependency installation, frontend build and automated tests.
+5. Run `Start.cmd`.
+6. Voice Agent checks that the token is present and opens its local interface.
 
-Official Ollama download: [ollama.com/download/windows](https://ollama.com/download/windows)
-
-The launcher uses the local Ollama endpoint at `http://127.0.0.1:11434` and sets `OLLAMA_NO_CLOUD=1` for the local Ollama process. It does not require a Hugging Face credential.
-
-## Ollama model setup
-
-### Default model
-
-The default configuration is:
-
-```json
-{
-  "model": "qwen3:4b",
-  "threads": 4,
-  "whisper": "small",
-  "ads_version": "v26",
-  "voices": {},
-  "publishers": [],
-  "prefetch_interval_minutes": 0,
-  "prefetch_ttl_seconds": 1800
-}
-```
-
-The first launch can offer to download `qwen3:4b` (approximately 2.5 GB; actual download size can vary). Ensure you have sufficient free disk space and a stable internet connection.
-
-You can also download it manually in PowerShell:
-
-```powershell
-ollama pull qwen3:4b
-```
-
-Check that the model is installed:
-
-```powershell
-ollama list
-```
-
-Check the local Ollama service:
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:11434/api/tags
-```
-
-### Change the model
-
-1. Install the model using Ollama, for example:
-
-```powershell
-ollama pull llama3.2:3b
-```
-
-2. Open the Voice Agent configuration:
-
-```text
-%LOCALAPPDATA%\VoiceAgent\config.json
-```
-
-3. Change the `model` field to the exact installed model tag:
-
-```json
-"model": "llama3.2:3b"
-```
-
-4. Save the file and restart Voice Agent.
-
-The configured model must exist in `ollama list`. If it is missing, the application reports **Model missing**. You can install any compatible Ollama chat model that supports the structured JSON output used by the planner. Model quality, speed and RAM requirements vary. The default Qwen model is the project's tested starting point.
-
-Ollama model library: [ollama.com/library](https://ollama.com/library)
-
-### Ollama commands
-
-| Command | Purpose |
-|---|---|
-| `ollama serve` | Start the local Ollama service |
-| `ollama list` | List installed models |
-| `ollama pull qwen3:4b` | Download the default model |
-| `ollama run qwen3:4b` | Test the model interactively |
-| `ollama rm qwen3:4b` | Remove a model to reclaim disk space |
-
-Do not remove the configured model while Voice Agent is using it.
+No Ollama installation or local LLM download is required. Internet access is required for chat, transcription and speech generation.
 
 ## Google API credentials
 
@@ -131,27 +106,16 @@ Keep the original OAuth JSON private. Imported client credentials and account to
 
 Google Ads access may additionally require an approved Google Ads developer token and appropriate account access. The app cannot grant itself access to Google accounts or properties.
 
-## Speech models
-
-The LLM, speech recognition and voice generation are separate components:
-
-- Run `Models.cmd` to download the configured faster-whisper speech recognition model.
-- Setup may offer optional Piper voices. Review each voice's license before downloading it.
-- Install a compatible Piper voice for the language you want to hear.
-- Silero VAD is local; if its optional model is unavailable, the app can use its built-in fallback.
-
-Speech models and voice files are stored outside the repository under `%LOCALAPPDATA%\VoiceAgent\models` and `%LOCALAPPDATA%\VoiceAgent\voices`.
-
 ## Commands
 
 | Command | Purpose |
 |---|---|
 | `Setup.cmd` | Create Python environment, install dependencies, build frontend and run tests |
-| `Start.cmd` | Start Voice Agent; checks/starts local Ollama and offers model download |
+| `Start.cmd` | Start Voice Agent using Hugging Face hosted models |
 | `Build.cmd` | Build the frontend |
 | `Credentials.cmd` | Import Google Desktop OAuth credentials |
-| `Models.cmd` | Download local speech assets |
-| `Health.cmd` | Run local health checks, including Ollama status |
+| `Models.cmd` | Display hosted speech model setup guidance |
+| `Health.cmd` | Run local readiness checks, including Hugging Face token presence |
 | `Test.cmd` | Run automated tests |
 
 Manual test command after setup:
@@ -168,39 +132,46 @@ The first setup creates the local configuration file:
 %LOCALAPPDATA%\VoiceAgent\config.json
 ```
 
-The template is `config.example.json`. Existing user settings are preserved by setup. Change the model and other supported options in this local file, then restart the app.
+The template is `config.example.json`. The default model settings are:
 
-Do not put Google passwords, OAuth access tokens or other secrets into `config.json`.
+```json
+{
+  "model": "Qwen/Qwen4-35B-A3B",
+  "whisper": "openai/whisper-large-v3-turbo",
+  "tts_model": "hexgrad/Kokoro-82M",
+  "tts_voice": "af_heart"
+}
+```
+
+Existing configurations from the previous Ollama version are migrated to these hosted model defaults when loaded. The Hugging Face token is deliberately not stored in this file.
 
 ## Troubleshooting
 
-### Ollama is offline
+### Hugging Face token missing
 
-1. Confirm Ollama for Windows is installed.
-2. Start Ollama from the Start menu, or run `ollama serve` in a terminal.
-3. Check the local endpoint:
+1. Run `if ($env:HF_TOKEN) { "configured" } else { "missing" }` in a new PowerShell window.
+2. If missing, run `setx HF_TOKEN "hf_your_actual_token_here"`.
+3. Close and reopen PowerShell, then restart Voice Agent.
 
-```powershell
-Invoke-RestMethod http://127.0.0.1:11434/api/tags
-```
+### Token rejected or permission denied
 
-4. Run `Start.cmd` again.
+Create a fine-grained token with **Make calls to Inference Providers** permission. Confirm the token has not been revoked and that the account can use the selected provider.
 
-### Model missing
+### Credits or rate limit reached
 
-Check the configured model name in `%LOCALAPPDATA%\VoiceAgent\config.json`, then install that exact tag with `ollama pull model:tag`. Confirm it appears in `ollama list`.
+Check your Inference Providers usage, billing and provider limits in Hugging Face settings. Hosted inference is not guaranteed to be free.
 
-### Model is slow or the PC runs out of memory
+### Model/provider unavailable
 
-Smaller models generally need less RAM but may be less capable. Close other memory-heavy applications or select a smaller compatible Ollama model. The `threads` setting controls the CPU thread count used in the request; it does not reduce the model's disk size.
+Open the model's Hugging Face page and check its Inference Providers section. A model being present on the Hub does not by itself guarantee that a hosted provider currently serves it.
 
-### Remote models blocked
+### Voice input unavailable
 
-This application expects a local Ollama model. The launcher sets `OLLAMA_NO_CLOUD=1` for the Ollama process it starts and rejects models identified by Ollama as remote. Install a local model with `ollama pull`.
+Check that Whisper has an available automatic-speech-recognition provider and that the token can call Inference Providers. The browser sends mono 16 kHz PCM16 WAV audio to the local Voice Agent backend, which forwards it for transcription.
 
-### Speech recognition or playback unavailable
+### No spoken answer in Urdu or Punjabi
 
-Run `Models.cmd` to install the configured local Whisper model. Install a compatible Piper voice for the language you want to hear. These speech assets are independent of the Ollama LLM model.
+Kokoro-82M is currently used for English speech only. The app can still transcribe and answer Urdu/Punjabi requests as text. English speech playback is available when Kokoro's provider is enabled.
 
 ### Google account or report unavailable
 
@@ -208,16 +179,19 @@ Confirm that the signed-in Google account has access to the relevant GA4 propert
 
 ## Security and deployment notes
 
-- Google API integrations are intended for read-only reporting.
+- Google API integrations are read-only reporting integrations.
 - The LLM proposes a constrained plan; Pydantic validation and deterministic Python code decide which registered reporting reader can run.
 - The LLM cannot directly execute Google API requests, SQL or GAQL.
 - Google OAuth credentials remain on the local machine and must never be committed or exposed.
-- Ollama listens on the local machine at `127.0.0.1:11434` for this app's use.
+- `HF_TOKEN` is read server-side from the Windows environment and is never returned to the browser.
+- Chat and audio inference requests leave the local computer and are processed by Hugging Face and its selected inference provider.
 - The current application is a Windows single-user desktop/loopback application, not a public multi-user cloud service. Do not expose its local server directly to the internet. A future cloud deployment would need a separate authentication, credential-storage, session-isolation, HTTPS and production-hosting design.
 
 ## Useful links
 
-- [Ollama for Windows](https://ollama.com/download/windows)
-- [Ollama model library](https://ollama.com/library)
-- [Ollama API documentation](https://github.com/ollama/ollama/blob/main/docs/api.md)
+- [Hugging Face Access Tokens](https://huggingface.co/settings/tokens)
+- [Hugging Face Inference Providers](https://huggingface.co/docs/inference-providers/index)
+- [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo)
+- [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
 - [Google Cloud Console](https://console.cloud.google.com/)
