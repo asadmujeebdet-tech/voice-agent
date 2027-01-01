@@ -1,4 +1,5 @@
 import ast
+import os
 import unittest
 from datetime import date
 from unittest.mock import Mock, patch
@@ -40,10 +41,11 @@ class Guardrails(unittest.TestCase):
         def offline(req):
             raise httpx.ConnectError("offline")
 
-        llm = Planner(Settings(), httpx.Client(transport=httpx.MockTransport(offline)))
-        self.assertEqual(llm.status(), "Offline")
-        with self.assertRaises(Problem):
-            llm.plan("Spend today")
+        with patch.dict(os.environ, {"HF_TOKEN": ""}):
+            llm = Planner(Settings(), httpx.Client(transport=httpx.MockTransport(offline)))
+            self.assertEqual(llm.status(), "Missing HF_TOKEN")
+            with self.assertRaises(Problem):
+                llm.plan("Spend today")
 
     def test_ads_direct(self):
         def respond(req):
