@@ -1294,13 +1294,13 @@ function App() {
                   </button>
                 </div>
                 {[
-                  ["Hugging Face · " + status?.model, status?.ollama],
+                  ["Hugging Face · " + status?.model, status?.inference],
                   [
                     "Whisper · " + status?.whisper,
                     status?.stt ? "Hugging Face ready" : "Set HF_TOKEN",
                   ],
                   [
-                    "Piper voice files",
+                    "Kokoro voice",
                     status?.voices.join(", ") || "Text fallback",
                   ],
                   [
