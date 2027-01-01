@@ -66,8 +66,7 @@ class VoiceSessions:
         answer_task = None
         answer_turn = None
         last_partial = 0.0
-        vad_path = service.stt.path.parent / "silero_vad.onnx"
-        vad = create_vad(vad_path)
+        vad = create_vad(None)  # Cloud Whisper; use the built-in local VAD.
         cancelled = set()
         transcription_tasks = set()
         final_pending_turn = None
