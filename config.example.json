@@ -1,7 +1,9 @@
 {
-  "model": "qwen3:4b",
+  "model": "Qwen/Qwen4-35B-A3B",
   "threads": 4,
-  "whisper": "small",
+  "whisper": "openai/whisper-large-v3-turbo",
+  "tts_model": "hexgrad/Kokoro-82M",
+  "tts_voice": "af_heart",
   "ads_version": "v26",
   "voices": {},
   "publishers": [],
