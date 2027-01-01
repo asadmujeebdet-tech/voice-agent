@@ -684,7 +684,7 @@ function App() {
               {status?.model || "Qwen model"}
               <ChevronRight />
             </div>
-            <small>{status?.ollama || "Checking"} · CPU</small>
+            <small>{status?.inference || "Checking"} · Cloud</small>
           </button>
           <div className="private">
             <ShieldCheck />
