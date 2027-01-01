@@ -129,43 +129,37 @@ class Piper:
     def speak_chunks(self, text, language):
         if language != "en":
             raise Problem("Kokoro-82M currently provides English speech only. The answer is available as text.")
-        if not os.getenv("HF_TOKEN", "").strip():
+        token = os.getenv("HF_TOKEN", "").strip()
+        if not token:
             raise Problem("Hugging Face token missing. Set HF_TOKEN and restart Voice Agent.")
-        chunks = []
-        with self.lock:
-            try:
-                for sentence in self.split_sentences(text):
-                    response = self.client.post(
-                        self.ENDPOINT,
-                        headers={"Authorization": "Bearer " + os.getenv("HF_TOKEN", "").strip()},
-                        json={
-                            "model": self.cfg.tts_model,
-                            "input": sentence[:800],
-                            "voice": self.cfg.tts_voice,
-                            "response_format": "wav",
-                        },
-                        timeout=120,
-                    )
-                    if response.status_code in (401, 403):
-                        raise Problem("Hugging Face rejected the token or Kokoro model permission.")
-                    if response.status_code in (402, 429):
-                        raise Problem("Hugging Face inference credits or rate limit reached.")
-                    if response.status_code == 404:
-                        raise Problem("Kokoro is not currently available through your selected Inference Providers.")
-                    response.raise_for_status()
-                    audio = response.content
-                    if not audio.startswith(b"RIFF"):
-                        raise Problem("Kokoro returned an unsupported audio format. Check the provider's WAV support.")
-                    chunks.append(audio)
-            except Problem:
-                raise
-            except httpx.HTTPError:
-                raise Problem("Hugging Face Kokoro speech generation failed. Check provider availability and credits.") from None
-        return chunks
+        try:
+            response = self.client.post(
+                self.ENDPOINT,
+                headers={"Authorization": "Bearer " + token},
+                json={
+                    "model": self.cfg.tts_model,
+                    "input": text[:800],
+                    "voice": self.cfg.tts_voice,
+                },
+                timeout=120,
+            )
+            if response.status_code in (401, 403):
+                raise Problem("Hugging Face rejected the token or Kokoro model permission.")
+            if response.status_code in (402, 429):
+                raise Problem("Hugging Face inference credits or rate limit reached.")
+            if response.status_code == 404:
+                raise Problem("Kokoro is not currently available through your selected Inference Providers.")
+            response.raise_for_status()
+            if not response.content:
+                raise Problem("Kokoro returned empty audio. Check the provider and try again.")
+            return [response.content]
+        except Problem:
+            raise
+        except httpx.HTTPError:
+            raise Problem("Hugging Face Kokoro speech generation failed. Check provider availability and credits.") from None
 
     def speak(self, text, language):
-        chunks = self.speak_chunks(text, language)
-        return chunks[0] if len(chunks) == 1 else self._join_wavs(chunks)
+        return self.speak_chunks(text, language)[0]
 
     @staticmethod
     def _join_wavs(chunks):
