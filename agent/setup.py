@@ -60,6 +60,7 @@ def main():
             if cfg.whisper == "large-v3-turbo"
             else "Systran/faster-whisper-" + cfg.whisper
         )
+        print("Downloading local Whisper model:", cfg.whisper, "to", HOME / "models" / cfg.whisper, flush=True)
         snapshot_download(
             repo,
             local_dir=HOME / "models" / cfg.whisper,
@@ -92,6 +93,7 @@ def main():
                 )
         folder = HOME / "voices"
         folder.mkdir(exist_ok=True)
+        print("Whisper download complete. Piper voices folder:", folder, flush=True)
         for voice in ("en_US-lessac-medium", "ur_PK-aegis_female-medium"):
             if (
                 input(f"Download {voice}? Review its model license first [y/N] ")
@@ -100,6 +102,7 @@ def main():
                 == "y"
             ):
                 download_voice(voice, folder)
+        print("Local speech model setup complete.", flush=True)
         return
     vault = Vault()
     path = (
@@ -129,8 +132,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
-        print(
-            "Setup failed. Check file type, Windows profile, dependency installation or download access."
-        )
+    except Exception as exc:
+        print(f"Setup failed ({type(exc).__name__}): {exc}", flush=True)
         sys.exit(1)
