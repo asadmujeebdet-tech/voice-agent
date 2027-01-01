@@ -114,6 +114,7 @@ class Planner:
         return response.json()["choices"][0]["message"]["content"]
     def converse(self, question, language):
         """Unprivileged plain conversation. No reporting context or tool access."""
+        prompt += "\nReturn JSON matching this schema exactly: " + json.dumps(schema)
         payload = {
             "model": self.cfg.model,
             "stream": False,
