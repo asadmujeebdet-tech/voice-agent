@@ -51,9 +51,55 @@ def main():
     if sys.argv[1] == "init":
         return
     if sys.argv[1] == "models":
-        print("Speech models are hosted through Hugging Face Inference Providers.")
-        print("Set HF_TOKEN with Inference Providers permission, then restart Voice Agent.")
-        print("Whisper handles speech input; Kokoro currently speaks English.")
+        from huggingface_hub import snapshot_download
+        from piper_tts.download_voices import download_voice
+
+        cfg = settings()
+        repo = (
+            "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
+            if cfg.whisper == "large-v3-turbo"
+            else "Systran/faster-whisper-" + cfg.whisper
+        )
+        snapshot_download(
+            repo,
+            local_dir=HOME / "models" / cfg.whisper,
+            allow_patterns=[
+                "config.json",
+                "preprocessor_config.json",
+                "model.bin",
+                "tokenizer.json",
+                "vocabulary.*",
+            ],
+            token=False,
+        )
+        import httpx
+
+        vad_path = HOME / "models" / "silero_vad.onnx"
+        if not vad_path.exists():
+            vad_path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                response = httpx.get(
+                    "https://github.com/snakers4/silero-vad/raw/master/src/silero_vad/data/silero_vad.onnx",
+                    timeout=60,
+                    follow_redirects=True,
+                )
+                response.raise_for_status()
+                if len(response.content) >= 100000:
+                    vad_path.write_bytes(response.content)
+            except httpx.HTTPError:
+                print(
+                    "Optional Silero download unavailable. Using built-in voice detection."
+                )
+        folder = HOME / "voices"
+        folder.mkdir(exist_ok=True)
+        for voice in ("en_US-lessac-medium", "ur_PK-aegis_female-medium"):
+            if (
+                input(f"Download {voice}? Review its model license first [y/N] ")
+                .strip()
+                .lower()
+                == "y"
+            ):
+                download_voice(voice, folder)
         return
     vault = Vault()
     path = (
