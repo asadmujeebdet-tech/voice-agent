@@ -455,6 +455,10 @@ class Service:
             previous = None
             if not scope and last:
                 scope = last[2]
+            # Restore the exact account/group scope associated with the prior
+            # multi-task request before resolving its follow-up.
+            current = next((r for r in resources if r.key == scope), None)
+            group = self.catalog.resources_for_group(scope, resources)
         question = a.question
         pending = self.dialogue.state(a.session)
         p = a.plan
