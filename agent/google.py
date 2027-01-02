@@ -126,7 +126,7 @@ class Google:
     def ga4_metadata(self, owner, property_id):
         if not re.fullmatch(r"[0-9]{1,20}", property_id):
             raise Problem("Invalid GA4 property identifier.")
-        url = f"https://analyticsadmin.googleapis.com/v1beta/properties/{property_id}/metadata"
+        url = f"https://analyticsdata.googleapis.com/v1beta/properties/{property_id}/metadata"
         return self.request(owner, "ga4", url)
 
     def ads_fields(self, owner, customer_id, manager=""):

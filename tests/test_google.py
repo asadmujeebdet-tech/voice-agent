@@ -222,3 +222,12 @@ class Ads(unittest.TestCase):
 
         self.assertEqual(get("campaign").rows[0].values["spend"], 0.5)
         self.assertFalse(get("app").rows)
+
+
+class Metadata(unittest.TestCase):
+    def test_ga4_field_metadata_uses_analytics_data_api(self):
+        def reply(req):
+            self.assertEqual(req.url.host, "analyticsdata.googleapis.com")
+            self.assertEqual(req.url.path, "/v1beta/properties/123/metadata")
+            return httpx.Response(200, json={"metrics": [], "dimensions": []})
+        self.assertEqual(client(reply).ga4_metadata("a", "123"), {"metrics": [], "dimensions": []})

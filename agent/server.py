@@ -2,6 +2,7 @@
 
 import re
 import hmac
+import logging
 import secrets
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -43,6 +44,8 @@ from .field_catalog import CatalogStore
 from .query.spec import QuerySpec
 from .query.validate import validate_query
 from .query.execute import QueryExecutor
+
+logger = logging.getLogger(__name__)
 
 
 def add_default_period_note(result, question, plan):
@@ -325,6 +328,7 @@ class Service:
                             })
                         if fields:
                             self.field_catalog.replace("ga4", resource.id, fields)
+                            self.field_catalog.replace("realtime", resource.id, fields)
                     elif resource.source == "ads":
                         field_rows = self.google.ads_fields(resource.owner, resource.id, resource.manager)
                         fields = []
@@ -354,7 +358,11 @@ class Service:
                                 fields.append({"api_name": name, "display_name": name, "kind": "metric"})
                         self.field_catalog.replace("admob", resource.id, fields)
                 except Exception:
-                    continue
+                    logger.exception(
+                        "Field catalog refresh failed for %s resource %s",
+                        resource.source,
+                        resource.id,
+                    )
             # A temporary API outage must not delete aliases and groups.
             if not only and not any(errors.values()):
                 self.catalog.prune(found)
