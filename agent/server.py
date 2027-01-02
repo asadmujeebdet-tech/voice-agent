@@ -459,6 +459,12 @@ class Service:
             # multi-task request before resolving its follow-up.
             current = next((r for r in resources if r.key == scope), None)
             group = self.catalog.resources_for_group(scope, resources)
+            if scope and scope != "__all__" and not current and not group:
+                raise Problem("The previous account selection is no longer available. Select it again.")
+            if group and len(group) != len(
+                self.catalog.load()["groups"].get(scope[6:], [])
+            ):
+                raise Problem("Some previous group members are unavailable. Refresh access before continuing.")
         question = a.question
         pending = self.dialogue.state(a.session)
         p = a.plan
