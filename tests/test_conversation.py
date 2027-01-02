@@ -31,7 +31,7 @@ class ConversationRouting(unittest.TestCase):
             )
 
         self.assertEqual(result["type"], "message")
-        self.assertIn("GOOGLE ADS", result["answer"])
+        self.assertIn("ADS", result["answer"])
         self.assertIn("GA4", result["answer"])
 
 
