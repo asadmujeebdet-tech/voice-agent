@@ -39,6 +39,7 @@ def request_plan(service, question, previous, selected, lang, resources):
     q = ALL.sub(" ", question).strip()
     slots = extract_slots(q)
     semantic = metric_mentions(q, selected, {r.source for r in resources})
+    language = lang or detect(q, (previous or {}).get("language", "en"))
     if selected and any(item["source"] != selected for item in semantic):
         expected = semantic[0]["source"]
         return message(
@@ -53,7 +54,6 @@ def request_plan(service, question, previous, selected, lang, resources):
             )
         slots["metric"] = semantic[0]["metric"]
         slots["source"] = slots["source"] or semantic[0]["source"]
-    language = lang or detect(q, (previous or {}).get("language", "en"))
     if re.search(r"(?i)\b(?:how many|number of|count|total)\b.*\bcampaigns?\b|\bcampaigns?\b.*\b(?:how many|count)\b", q):
         return Plan(
             tool="ads",
