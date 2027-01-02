@@ -13,7 +13,7 @@ SEMANTICS = {
     ("ga4", "users"): ("active users", "active user", "users", "user count", "audience", "users"),
     ("ga4", "events"): ("events", "event count", "event volume"),
     ("ga4", "sessions"): ("sessions", "session count", "visits"),
-    ("ga4", "key_events"): ("key events", "key event", "conversions in analytics"),
+    ("ga4", "key_events"): ("key events", "key event", "conversions in analytics", "conversions"),
     ("ga4", "revenue"): ("ga4 revenue", "analytics revenue", "total revenue", "revenue"),
     ("ads", "spend"): ("google ads spend", "ad spend", "advertising cost", "campaign spend", "spending", "spend", "cost", "kharcha", "kharch", "kharach", "خرچ", "ਖਰਚਾ"),
     ("ads", "clicks"): ("google ads clicks", "ad clicks", "clicks"),
@@ -24,9 +24,9 @@ SEMANTICS = {
     ("ads", "conversion_rate"): ("conversion rate", "conversion rate"),
     ("ads", "interactions"): ("ad interactions", "interactions"),
     ("admob", "revenue"): ("admob estimated earnings", "admob earnings", "admob revenue", "publisher earnings", "ad earnings", "earnings", "earning", "kamai", "kamaya", "income", "آمدنی", "کمائی", "کمایٔی", "ਕਮਾਈ", "revenue"),
-    ("admob", "clicks"): ("admob clicks", "publisher clicks"),
-    ("admob", "impressions"): ("admob impressions", "ad impressions"),
-    ("admob", "ctr"): ("admob ctr",),
+    ("admob", "clicks"): ("admob clicks", "publisher clicks", "clicks"),
+    ("admob", "impressions"): ("admob impressions", "ad impressions", "impressions"),
+    ("admob", "ctr"): ("admob ctr", "ctr", "click through rate", "click-through rate"),
     ("admob", "ad_requests"): ("ad requests", "requests"),
     ("admob", "matched_requests"): ("matched requests",),
     ("admob", "match_rate"): ("match rate",),
@@ -99,7 +99,7 @@ def metric_mentions(text, source_hint=""):
             continue
         # Source-specific aliases are safe. Generic aliases require nearby source
         # context; otherwise the caller must clarify.
-        generic = {"revenue", "total revenue", "earnings", "earning", "income", "kamai", "kamaya", "آمدنی", "کمائی", "کمایٔی", "ਕਮਾਈ", "clicks", "impressions", "ctr", "conversions", "interactions", "spend", "spending", "cost"}
+        generic = {"revenue", "total revenue", "earnings", "earning", "income", "kamai", "kamaya", "آمدنی", "کمائی", "کمایٔی", "ਕਮਾਈ", "clicks", "impressions", "ctr", "click through rate", "click-through rate", "conversions", "interactions", "spend", "spending", "cost"}
         explicit_alias = any(term not in generic for term in matched)
         grounded_here = any(
             (
