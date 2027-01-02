@@ -5,6 +5,7 @@ from .core import METRICS, Plan, Problem
 from .planner import detect
 from .router import fast_plan
 from .slots import extract_slots, METRIC_TERMS, PERIOD_TERMS
+from .intelligence.semantic_registry import metric_mentions
 
 ALL = re.compile(
     r"(?i)(?<!\w)(?:(?:across|for|from|in|over)\s+)?(?:all|every|sab|tamam|saray|سب|تمام|ਸਾਰੇ)\s+(?:(?:of )?(?:my|our|connected)\s+)*(?:accounts?|publishers?|properties|اکاؤنٹس|ਖਾਤੇ)(?!\w)"
@@ -37,6 +38,10 @@ def request_plan(service, question, previous, selected, lang, resources):
     """Fast parsing is an optimization. Novel phrasing goes to local Qwen."""
     q = ALL.sub(" ", question).strip()
     slots = extract_slots(q)
+    semantic = metric_mentions(q, selected)
+    if len(semantic) == 1:
+        slots["metric"] = slots["metric"] or semantic[0]["metric"]
+        slots["source"] = slots["source"] or semantic[0]["source"]
     language = lang or detect(q, (previous or {}).get("language", "en"))
     if re.search(r"(?i)\b(?:how many|number of|count|total)\b.*\bcampaigns?\b|\bcampaigns?\b.*\b(?:how many|count)\b", q):
         return Plan(
@@ -134,7 +139,7 @@ def request_plan(service, question, previous, selected, lang, resources):
     rank = re.search(r"(?i)\b(top|bottom|highest|lowest)\s+([0-9]{1,3})\b", query)
     if rank and 1 <= int(rank[2]) <= 100:
         query = query[: rank.start()] + rank[1] + query[rank.end() :]
-    p = fast_plan(query, language, source)
+    p = fast_plan(query, language, source, semantic[0] if len(semantic) == 1 else None)
     if rank and isinstance(p, Plan) and p.action == "rank" and 1 <= int(rank[2]) <= 100:
         p.limit = int(rank[2])
     if (
