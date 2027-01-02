@@ -39,6 +39,12 @@ def request_plan(service, question, previous, selected, lang, resources):
     q = ALL.sub(" ", question).strip()
     slots = extract_slots(q)
     semantic = metric_mentions(q, selected, {r.source for r in resources})
+    if selected and any(item["source"] != selected for item in semantic):
+        expected = semantic[0]["source"]
+        return message(
+            f"This metric belongs to {expected.upper()}, not the selected {selected.upper()} account. Switch the account picker to Auto or choose the matching source.",
+            language,
+        )
     if len(semantic) == 1:
         slots["metric"] = slots["metric"] or semantic[0]["metric"]
         slots["source"] = slots["source"] or semantic[0]["source"]
