@@ -20,7 +20,7 @@ def compose_response(request, results, evidence):
     if distinction and not distinction.get("available", True):
         warnings.append(distinction["reason"])
     calculations = []
-    if "compare" in request.analysis or any(x.plan.compare != "none" for x in request.tasks):
+    if "compare" in request.analysis or "cost_change" in request.analysis or any(x.plan.compare != "none" for x in request.tasks):
         for item in evidence:
             change = same_metric_change([item])
             if change:
