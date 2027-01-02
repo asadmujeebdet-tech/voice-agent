@@ -55,6 +55,19 @@ def source_mentions(text):
     return found
 
 
+def _nearest_source(q, start, end):
+    positions = []
+    for source, terms in SOURCE_TERMS.items():
+        for term in terms:
+            for match in re.finditer(_pattern(term), q, re.I):
+                distance = max(0, start - match.end(), match.start() - end)
+                positions.append((distance, source))
+    if not positions:
+        return ""
+    positions.sort()
+    return positions[0][1] if positions[0][0] <= 60 else ""
+
+
 def metric_mentions(text):
     """Return unique source/metric candidates explicitly grounded in the wording."""
     q = str(text).casefold()
@@ -89,7 +102,13 @@ def metric_mentions(text):
         # context or a single explicit source; otherwise the caller must clarify.
         generic = {"revenue", "total revenue", "earnings", "earning", "income", "kamai", "kamaya", "آمدنی", "کمائی", "کمایٔی", "ਕਮਾਈ", "clicks", "impressions", "ctr", "conversions", "interactions", "spend", "spending", "cost"}
         explicit_alias = any(term not in generic for term in matched)
-        if explicit_alias or source in sources:
+        grounded_here = any(
+            _nearest_source(q, match.start(), match.end()) == source
+            for term in matched
+            if term in generic
+            for match in re.finditer(_pattern(term), q, re.I)
+        )
+        if explicit_alias or grounded_here:
             found.append({"source": source, "metric": metric, "term": max(matched, key=len)})
     unique = {}
     for item in found:
