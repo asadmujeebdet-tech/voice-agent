@@ -561,7 +561,7 @@ class VoiceSessions:
                         {
                             "type": "audio_start",
                             "turn_id": turn,
-                            "mime": "audio/mpeg",
+                            "mime": "audio/wav",
                             "chunks": len(sentences),
                         }
                     )

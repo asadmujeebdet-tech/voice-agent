@@ -74,6 +74,8 @@ class RealtimeTests(unittest.IsolatedAsyncioTestCase):
         task = asyncio.create_task(VoiceSessions().handle(ws, service))
         try:
             await asyncio.wait_for(ws.audio_end_event.wait(), timeout=2)
+            audio_start = next(event for event in ws.events if event.get("type") == "audio_start")
+            self.assertEqual(audio_start["mime"], "audio/wav")
             await asyncio.sleep(0.05)  # let the answer task finish; browser playback is still active
             await ws.messages.put({"type": "websocket.receive", "bytes": speech})
             await asyncio.wait_for(ws.reinterrupted_event.wait(), timeout=0.5)
