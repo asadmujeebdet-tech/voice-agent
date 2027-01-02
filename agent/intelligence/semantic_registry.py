@@ -68,6 +68,14 @@ def _nearest_source(q, start, end):
     return positions[0][1] if positions[0][0] <= 60 else ""
 
 
+def _unique_available_source(metric, available_sources):
+    candidates = {
+        source for source, name in SEMANTICS
+        if name == metric and available_sources and source in available_sources
+    }
+    return next(iter(candidates)) if len(candidates) == 1 else ""
+
+
 def metric_mentions(text, source_hint="", available_sources=None):
     """Return unique source/metric candidates explicitly grounded in the wording."""
     q = str(text).casefold()
@@ -105,16 +113,7 @@ def metric_mentions(text, source_hint="", available_sources=None):
             (
                 _nearest_source(q, match.start(), match.end())
                 or source_hint
-                or (
-                    next(iter(candidates))
-                    if available_sources
-                    and len(candidates := {
-                        candidate
-                        for candidate, candidate_metric in SEMANTICS
-                        if candidate_metric == metric and candidate in available_sources
-                    }) == 1
-                    else ""
-                )
+                or _unique_available_source(metric, available_sources)
             ) == source
             for term in matched
             if term in generic
