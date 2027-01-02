@@ -46,7 +46,7 @@ from .query.validate import validate_query
 from .query.execute import QueryExecutor
 from .intelligence.graph import ReportGraph
 from .intelligence.multi_graph import AnalyticsGraph
-from .intelligence.semantic_registry import is_compound_question
+from .intelligence.semantic_registry import is_compound_question, infer_source_hint
 
 logger = logging.getLogger(__name__)
 
@@ -592,11 +592,14 @@ class Service:
                 and not hints_for_followup["metric"]
                 and not hints_for_followup["source"]
             )
-            if is_compound_question(routed, current.source if current else "") or multi_followup:
+            source_hint = current.source if current else infer_source_hint(
+                routed, {resource.source for resource in options}
+            )
+            if is_compound_question(routed, source_hint) or multi_followup:
                 request = self.planner.plan_analytics(
                     routed,
                     previous_multi if multi_followup else None,
-                    current.source if current else "",
+                    source_hint,
                     a.language,
                 )
                 result = self.run_analytics_request(
