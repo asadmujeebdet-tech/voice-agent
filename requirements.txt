@@ -8,3 +8,4 @@ tzdata==2026.6
 pywin32==312; sys_platform == "win32"
 
 websockets==16.0
+langgraph>=1.0.0,<2.0.0
