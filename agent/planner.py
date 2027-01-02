@@ -410,9 +410,11 @@ JSON schema:
                 response = self.client.post(LOCAL + "/chat", json=payload)
                 response.raise_for_status()
                 raw = response.json()["message"]["content"]
+                raw = re.sub(r"^<think>.*?</think>", "", raw, flags=re.S).strip()
+                raw = re.sub(r"^\x60\x60\x60(?:json)?|\x60\x60\x60$", "", raw).strip()
                 request = AnalyticsRequest.model_validate_json(raw)
                 request.language = language or detect(question, request.language)
-                validate_request_semantics(question, request.tasks)
+                validate_request_semantics(question, request.tasks, source, context)
                 previous_values = {"account": set(), "match": set()}
                 if isinstance(context, dict):
                     for previous_task in context.get("tasks", []):
