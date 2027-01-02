@@ -25,8 +25,15 @@ class Google:
 
     def request(self, owner, source, url, *, body=None, params=None, manager=""):
         headers = {}
-        if source == "ads" and manager:
-            headers["login-customer-id"] = manager
+        if source == "ads":
+            developer_token = str(getattr(self.cfg, "ads_developer_token", "")).strip()
+            if not developer_token:
+                raise Problem(
+                    "Google Ads is connected but cannot be queried yet: add your Google Ads API developer token to %LOCALAPPDATA%\\VoiceAgent\\config.json as ads_developer_token, then restart Voice Agent."
+                )
+            headers["developer-token"] = developer_token
+            if manager:
+                headers["login-customer-id"] = manager
         status = None
         with self.stats_lock:
             self.stats["requests"] += 1
