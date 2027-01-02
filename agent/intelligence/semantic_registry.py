@@ -43,7 +43,7 @@ SOURCE_TERMS = {
 
 
 def _pattern(term):
-    return r"(?<![\\w])" + re.escape(term).replace(r"\\ ", r"\\s+") + r"(?![\\w])"
+    return r"(?<![\w])" + re.escape(term).replace(r"\ ", r"\s+") + r"(?![\w])"
 
 
 def source_mentions(text):
