@@ -66,6 +66,25 @@ def metric_mentions(text):
         matched = [term for term in aliases if re.search(_pattern(term), q, re.I)]
         if not matched:
             continue
+        # Do not interpret a component word as a second metric when it is part
+        # of a more specific phrase, e.g. "key events" or "cost per click".
+        other_aliases = [
+            alias
+            for (other_source, other_metric), other_terms in SEMANTICS.items()
+            if other_source == source and other_metric != metric
+            for alias in other_terms
+        ]
+        matched = [
+            term for term in matched
+            if not any(
+                len(alias) > len(term)
+                and term in alias
+                and re.search(_pattern(alias), q, re.I)
+                for alias in other_aliases
+            )
+        ]
+        if not matched:
+            continue
         # Source-specific aliases are safe. Generic aliases require nearby source
         # context or a single explicit source; otherwise the caller must clarify.
         generic = {"revenue", "total revenue", "earnings", "earning", "income", "kamai", "kamaya", "آمدنی", "کمائی", "کمایٔی", "ਕਮਾਈ", "clicks", "impressions", "ctr", "conversions", "interactions", "spend", "spending", "cost"}
