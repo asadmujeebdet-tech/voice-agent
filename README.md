@@ -136,7 +136,7 @@ The graph is an orchestration layer, not a replacement for the existing voice pi
 The project selectively applies useful engineering patterns from [mahimairaja/local-livekit](https://github.com/mahimairaja/local-livekit), without importing its LiveKit runtime or replacing the existing Windows application.
 
 - **Local-only model boundary:** speech recognition, language planning and speech synthesis remain local. Google reporting requests are the only network-dependent part of an analytics question.
-- **Reuse model instances:** faster-whisper and Piper keep loaded model/voice instances and protect inference with locks rather than reloading assets on every turn.
+- **Prewarm and reuse models:** the existing Ollama planner is warmed in the background; if the local Whisper files are installed, faster-whisper is also loaded once in that background warmup. Whisper and Piper reuse their loaded instances and protect inference with locks rather than reloading assets on every turn. If Whisper assets are absent or warmup fails, the first transcription can still load the model lazily.
 - **Turn handling:** the existing Silero VAD, pre-roll buffer, end-of-speech detection and sustained-speech barge-in remain the voice session's turn controller.
 - **Microphone diagnostics:** the first two seconds of received PCM are checked for exact digital silence. If the input contains only zero samples, the UI displays a non-fatal warning about Windows microphone permissions, device selection and headset mute. Quiet but nonzero input does not trigger this warning.
 - **Sentence-level speech output:** Piper synthesizes sentence chunks independently so the existing browser playback can stop between chunks when a user interrupts.
