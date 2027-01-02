@@ -15,6 +15,7 @@ class Evidence(Strict):
     fetched_at: str
     value: str = ""
     prior_value: str = ""
+    ranking: list[dict] = Field(default_factory=list)
     status: str = "complete"
     warnings: list[str] = Field(default_factory=list)
 
@@ -62,6 +63,7 @@ def build_evidence(plan, resources, result):
         fetched_at=str(result.get("fetched") or ""),
         value=value,
         prior_value=prior,
+        ranking=list(result.get("ranking", [])),
         status="partial" if partial else "complete",
         warnings=warnings,
     )
