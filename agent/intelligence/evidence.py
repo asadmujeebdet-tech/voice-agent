@@ -35,12 +35,18 @@ def build_evidence(plan, resources, result):
     card = _metric_card(result, plan.metric)
     value = str(card.get("exact") or card.get("value") or "") if card else ""
     prior = str(card.get("prior_exact") or card.get("prior") or "") if card else ""
+    if value.strip() in ("", "—", "-"):
+        value = ""
+    if prior.strip() in ("", "—", "-"):
+        prior = ""
     if not value and result.get("portfolio"):
         parts = []
         for bucket in result["portfolio"]:
             item = _metric_card(bucket, plan.metric)
             if item:
-                parts.append(f'{bucket.get("currency", "")}: {item.get("value", "—")}')
+                bucket_value = str(item.get("value", "—"))
+                if bucket_value.strip() not in ("", "—", "-"):
+                    parts.append(f'{bucket.get("currency", "")}: {bucket_value}')
         value = "; ".join(parts)
     if not value and not result.get("ranking"):
         raise Problem("The requested metric is absent from the reporting response.")
