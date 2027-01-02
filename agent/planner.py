@@ -372,6 +372,7 @@ Return ONLY one JSON object matching the supplied schema.
 User language: {language or "detect from question"}.
 Selected source: {selected}.
 Allowed source metrics: {json.dumps(allowed)}.
+Authorized source types available to the service: {json.dumps(sorted(available_sources or []))}.
 Allowed Plan periods: today, yesterday, last7, rolling, last28, last30, this_week, last_week, this_month, last_month, custom, now.
 Allowed Plan groups: app, campaign, total, mediation.
 Allowed actions: summary, rank, trend, anomaly.
