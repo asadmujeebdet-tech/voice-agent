@@ -23,12 +23,11 @@ class AnalyticsRequest(Strict):
         "comparison",
         "trend",
         "ranking",
-        "diagnosis",
     ]
     language: str = Field(default="en", pattern=r"^[a-z]{2,3}$")
     tasks: list[AnalyticsTask] = Field(min_length=2, max_length=4)
     analysis: list[
-        Literal["summarize", "compare", "trend", "rank", "cost_change", "diagnose"]
+        Literal["summarize", "compare", "trend", "rank", "cost_change"]
     ] = Field(default_factory=lambda: ["summarize"], max_length=6)
     entities: dict[str, str] = Field(default_factory=dict)
 
