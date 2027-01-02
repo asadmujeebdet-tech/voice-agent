@@ -237,6 +237,51 @@ class RealtimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreaterEqual(states[-1]["turn_id"], 2)
         self.assertFalse(any(event.get("type") == "report" for event in ws.events))
 
+    async def test_initial_digital_silence_warns_once_but_nonzero_input_does_not(self):
+        start = {"type": "websocket.receive", "text": '{"type":"start"}'}
+        stop = {"type": "websocket.receive", "text": '{"type":"stop"}'}
+        silent_frame = bytes(4096)
+        signal_frame = b"\\x01\\x00" * 2048
+
+        class STT:
+            path = Path(tempfile.gettempdir()) / "voice-agent-test" / "small"
+
+            def transcribe(self, data, language=""):
+                return {"text": "", "language": "en"}
+
+        class TTS:
+            def split_sentences(self, text):
+                return []
+
+            def speak(self, text, language):
+                return b""
+
+        service = SimpleNamespace(
+            cookie="session-cookie",
+            stt=STT(),
+            tts=TTS(),
+            ask=lambda _request: {},
+        )
+
+        silent_ws = FakeWebSocket([
+            start,
+            *[{"type": "websocket.receive", "bytes": silent_frame} for _ in range(17)],
+            stop,
+        ])
+        await VoiceSessions().handle(silent_ws, service)
+        warnings = [event for event in silent_ws.events if event.get("type") == "audio_warning"]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("digital silence", warnings[0]["message"])
+
+        signal_ws = FakeWebSocket([
+            start,
+            *[{"type": "websocket.receive", "bytes": signal_frame} for _ in range(17)],
+            stop,
+        ])
+        await VoiceSessions().handle(signal_ws, service)
+        self.assertFalse(any(event.get("type") == "audio_warning" for event in signal_ws.events))
+
+
 
 if __name__ == "__main__":
     unittest.main()
