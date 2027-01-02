@@ -12,6 +12,7 @@ class Evidence(Strict):
     timezone: str
     currency: str
     date_range: str
+    comparison_range: str = ""
     fetched_at: str
     value: str = ""
     prior_value: str = ""
@@ -60,6 +61,7 @@ def build_evidence(plan, resources, result):
         timezone=str(result.get("zone") or (resources[0].zone if resources else "")),
         currency=str(result.get("currency") or (resources[0].currency if len({r.currency for r in resources}) == 1 and resources else "Multiple")),
         date_range=str(result.get("range") or ""),
+        comparison_range=str(result.get("comparison") or ""),
         fetched_at=str(result.get("fetched") or ""),
         value=value,
         prior_value=prior,
