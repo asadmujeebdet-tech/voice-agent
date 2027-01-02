@@ -1,0 +1,122 @@
+import unittest
+from unittest.mock import patch
+
+from agent.core import Plan, Problem, Resource
+from agent.intelligence.calculations import cross_source_financial_difference, same_metric_change
+from agent.intelligence.evidence import Evidence
+from agent.intelligence.multi_graph import AnalyticsGraph
+from agent.intelligence.request import AnalyticsRequest
+from agent.intelligence.semantic_registry import is_compound_question, metric_mentions
+from agent.planner import Registry
+
+
+class SemanticRegistryTests(unittest.TestCase):
+    def test_detects_explicit_cross_source_metrics(self):
+        question = "Compare AdMob earnings with Google Ads spend last month"
+        found = {(x["source"], x["metric"]) for x in metric_mentions(question)}
+        self.assertIn(("admob", "revenue"), found)
+        self.assertIn(("ads", "spend"), found)
+        self.assertTrue(is_compound_question(question))
+
+    def test_does_not_promote_one_metric_to_compound_request(self):
+        self.assertFalse(is_compound_question("Show AdMob earnings last month"))
+
+
+class AnalyticsRequestTests(unittest.TestCase):
+    def request(self):
+        return AnalyticsRequest(
+            intent="cross_source_analysis",
+            language="en",
+            tasks=[
+                {"plan": Plan(tool="admob", metric="revenue")},
+                {"plan": Plan(tool="ads", metric="spend")},
+            ],
+            analysis=["compare"],
+        )
+
+    def resource(self, source, identifier):
+        return Resource(
+            owner="owner",
+            source=source,
+            id=identifier,
+            name=f"{source} account",
+            zone="UTC",
+            currency="USD",
+        )
+
+    def test_rejects_realtime_mixed_with_historical_sources(self):
+        with self.assertRaises(ValueError):
+            AnalyticsRequest(
+                intent="cross_source_analysis",
+                tasks=[
+                    {"plan": Plan(tool="realtime", metric="users", period="now")},
+                    {"plan": Plan(tool="ads", metric="spend")},
+                ],
+            )
+
+    def test_langgraph_executes_only_authorized_source_readers_and_returns_evidence(self):
+        graph = AnalyticsGraph()
+        resources = {
+            "admob": [self.resource("admob", "pub-1234567890123456")],
+            "ads": [self.resource("ads", "123")],
+        }
+        def reader(registry, plan, resource, cache, ttl):
+            value = "125.50" if plan.tool == "admob" else "40.00"
+            return {
+                "answer": f"{plan.tool} verified result",
+                "resource": resource.name,
+                "id": resource.id,
+                "zone": resource.zone,
+                "currency": resource.currency,
+                "range": "2026-12-01 – 2026-12-31",
+                "fetched": "2027-01-02T00:00:00+00:00",
+                "cards": [{"key": plan.metric, "exact": value, "value": value}],
+                "warnings": [],
+            }
+        with patch("agent.intelligence.multi_graph._run_portfolio_resource", side_effect=reader) as tool:
+            result = graph.run(self.request(), resources, Registry())
+        self.assertEqual(tool.call_count, 2)
+        self.assertEqual(len(result["evidence"]), 2)
+        self.assertIn("AdMob", result["answer"])
+        self.assertIn("Google Ads", result["answer"])
+        self.assertEqual(result["evidence"][0]["value"], "125.50")
+
+    def test_rejects_missing_authorized_resource(self):
+        with self.assertRaises(Problem):
+            AnalyticsGraph().run(
+                self.request(),
+                {"admob": [self.resource("admob", "pub-1234567890123456")]},
+                Registry(),
+            )
+
+
+class EvidenceCalculationTests(unittest.TestCase):
+    def test_same_metric_period_change_is_deterministic(self):
+        item = Evidence(
+            source="ads",
+            metric="spend",
+            resource="Ads",
+            resource_id="123",
+            timezone="UTC",
+            currency="USD",
+            date_range="current period",
+            fetched_at="now",
+            value="120",
+            prior_value="100",
+        )
+        result = same_metric_change([item])
+        self.assertEqual(result["delta"], "20")
+        self.assertEqual(result["percent_change"], "20.0")
+
+    def test_cross_source_revenue_and_cost_are_never_subtracted(self):
+        evidence = [
+            Evidence(source="admob", metric="revenue", resource="A", resource_id="1", timezone="UTC", currency="USD", date_range="", fetched_at="", value="100"),
+            Evidence(source="ads", metric="spend", resource="B", resource_id="2", timezone="UTC", currency="USD", date_range="", fetched_at="", value="50"),
+        ]
+        result = cross_source_financial_difference(evidence)
+        self.assertFalse(result["available"])
+        self.assertIn("different measures", result["reason"])
+
+
+if __name__ == "__main__":
+    unittest.main()
