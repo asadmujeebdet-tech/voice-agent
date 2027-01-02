@@ -24,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
 from .conversation import ALL, request_plan, message, resolve_entity_aliases, counter_question
+from .evidence import verify_answer
 from .auth import OAuth
 from .core import ORIGIN, ROOT, Plan, Problem, Strict, settings, LABELS, METRICS
 from .google import Google
@@ -829,7 +830,7 @@ class Service:
                 if len(self.context) > 40:
                     self.context.pop(next(iter(self.context)))
                 self.dialogue.clear(a.session)
-        result = add_default_period_note(result, question, p)
+        result = verify_answer(add_default_period_note(result, question, p))
         if isinstance(result, dict) and result.get("answer"):
             followups = []
             if p.compare == "none" and p.period not in ("today", "now"):

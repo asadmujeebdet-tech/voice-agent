@@ -13,6 +13,7 @@ from ..core import Plan, Problem, Resource
 from ..planner import Registry
 from ..cache import ReportCache
 from ..portfolio import _run_portfolio_resource
+from ..tools import tool_for_plan
 
 
 class ReportState(TypedDict):
@@ -45,16 +46,19 @@ def _execute_tool(expected_source: str):
             state["ttl"],
         )
         result["identity"] = state["identity"]
+        result["tool"] = tool_for_plan(plan)
         return {"result": result}
 
     return execute
 
 
 def _route(state: ReportState) -> str:
-    source = _source_for(state["plan"])
-    if source not in ("ga4", "ads", "admob"):
+    # Route by typed tool name (agent/tools.py), not just by source,
+    # so ga4_funnel is a distinct node from ga4_report.
+    tool = tool_for_plan(state["plan"])
+    if tool not in ("ga4_report", "ga4_funnel", "ga4_realtime", "ads_report", "admob_report"):
         raise Problem("Unsupported reporting tool.")
-    return source
+    return tool
 
 
 class ReportGraph:
@@ -63,20 +67,24 @@ class ReportGraph:
     def __init__(self):
         graph = StateGraph(ReportState)
         graph.add_node("route", lambda state: {})
-        graph.add_node("ga4_tool", _execute_tool("ga4"))
-        graph.add_node("google_ads_tool", _execute_tool("ads"))
-        graph.add_node("admob_tool", _execute_tool("admob"))
+        graph.add_node("ga4_report", _execute_tool("ga4"))
+        graph.add_node("ga4_funnel", _execute_tool("ga4"))
+        graph.add_node("ga4_realtime", _execute_tool("ga4"))
+        graph.add_node("ads_report", _execute_tool("ads"))
+        graph.add_node("admob_report", _execute_tool("admob"))
         graph.set_entry_point("route")
         graph.add_conditional_edges(
             "route",
             _route,
             {
-                "ga4": "ga4_tool",
-                "ads": "google_ads_tool",
-                "admob": "admob_tool",
+                "ga4_report": "ga4_report",
+                "ga4_funnel": "ga4_funnel",
+                "ga4_realtime": "ga4_realtime",
+                "ads_report": "ads_report",
+                "admob_report": "admob_report",
             },
         )
-        for node in ("ga4_tool", "google_ads_tool", "admob_tool"):
+        for node in ("ga4_report", "ga4_funnel", "ga4_realtime", "ads_report", "admob_report"):
             graph.add_edge(node, END)
         self.graph = graph.compile()
 
