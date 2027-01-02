@@ -189,6 +189,28 @@ never in config.json. Validation, routing and the deterministic
 reporting readers are identical for both providers; the model still
 cannot invent figures or call Google APIs.
 
+## Phase 3 — typed tools, prompt files, evidence verification
+
+**Typed tools** (`agent/tools.py`): one tool per source —
+`ga4_report`, `ga4_funnel`, `ga4_realtime`, `admob_report`,
+`ads_report`, plus `clarify` and `converse`. The model only chooses a
+tool and fills slots; each call is validated against that tool's
+metric/group/action allowlists before the LangGraph graph routes it
+to a deterministic reader. Invalid tools, metrics or filters fail
+closed with a clarification, never a guess.
+
+**Prompt files** (`prompts/`): edit tone, examples and business
+wording without touching code — `persona.md`, `planner.md`,
+`converse.md`, `clarify.md`. Required `$placeholders` are checked at
+load time. Safety rules are enforced in Python, so editing a prompt
+cannot remove read-only access, allowlists or evidence checks.
+
+**Evidence verification** (`agent/evidence.py`): every number in a
+reporting answer must appear in the verified evidence payload
+(cards, ranking, funnel, series, ranges). An answer containing an
+unverified figure is replaced with a deterministic evidence summary
+and a warning — hallucinated numbers never reach the user or voice.
+
 ## Analytics intelligence and execution
 
 A reporting request follows a controlled, evidence-grounded workflow:
