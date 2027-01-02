@@ -51,6 +51,7 @@ The default configuration is:
   "threads": 4,
   "whisper": "small",
   "ads_version": "v26",
+  "ads_developer_token": "",
   "voices": {},
   "publishers": [],
   "prefetch_interval_minutes": 0,
