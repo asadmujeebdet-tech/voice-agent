@@ -74,6 +74,11 @@ class VoiceSessions:
         cancelled = set()
         transcription_tasks = set()
         final_pending_turn = None
+        # Diagnose the most common "agent cannot hear me" failure without
+        # confusing ordinary quiet pauses with microphone permission failures.
+        mic_checked_seconds = 0.0
+        mic_signal_seen = False
+        mic_warning_sent = False
 
         def remember_cancelled(value):
             cancelled.add(value)
@@ -345,6 +350,23 @@ class VoiceSessions:
                         }
                     )
                     continue
+
+                if mic_checked_seconds < 2.0 and not mic_warning_sent:
+                    mic_checked_seconds += len(frame) / 32000
+                    mic_signal_seen = mic_signal_seen or any(frame)
+                    if mic_checked_seconds >= 2.0 and not mic_signal_seen:
+                        mic_warning_sent = True
+                        await ws.send_json(
+                            {
+                                "type": "audio_warning",
+                                "message": (
+                                    "Your microphone is sending digital silence. "
+                                    "Check Windows microphone privacy permissions, "
+                                    "the selected input device and the headset mute switch."
+                                ),
+                                "turn_id": turn,
+                            }
+                        )
 
                 active = vad.is_speech(frame)
                 answer_in_progress = (
