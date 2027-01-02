@@ -68,7 +68,7 @@ def _nearest_source(q, start, end):
     return positions[0][1] if positions[0][0] <= 60 else ""
 
 
-def metric_mentions(text, source_hint=""):
+def metric_mentions(text, source_hint="", available_sources=None):
     """Return unique source/metric candidates explicitly grounded in the wording."""
     q = str(text).casefold()
     found = []
@@ -103,7 +103,18 @@ def metric_mentions(text, source_hint=""):
         explicit_alias = any(term not in generic for term in matched)
         grounded_here = any(
             (
-                _nearest_source(q, match.start(), match.end()) or source_hint
+                _nearest_source(q, match.start(), match.end())
+                or source_hint
+                or (
+                    next(iter(candidates))
+                    if available_sources
+                    and len(candidates := {
+                        candidate
+                        for candidate, candidate_metric in SEMANTICS
+                        if candidate_metric == metric and candidate in available_sources
+                    }) == 1
+                    else ""
+                )
             ) == source
             for term in matched
             if term in generic
@@ -152,9 +163,9 @@ def infer_source_hint(text, available_sources):
     return next(iter(candidates)) if len(candidates) == 1 else ""
 
 
-def is_compound_question(text, source_hint=""):
+def is_compound_question(text, source_hint="", available_sources=None):
     """Only route clear multi-task language to the multi-task planner."""
-    mentions = metric_mentions(text, source_hint)
+    mentions = metric_mentions(text, source_hint, available_sources)
     if len(mentions) >= 2:
         return True
     q = str(text).casefold()
@@ -163,9 +174,9 @@ def is_compound_question(text, source_hint=""):
     return cross_source and compare and len(mentions) >= 1
 
 
-def validate_request_semantics(text, tasks, source_hint="", context=None):
+def validate_request_semantics(text, tasks, source_hint="", context=None, available_sources=None):
     """Reject model plans that omit or contradict explicitly named source/metric pairs."""
-    grounded = {(x["source"], x["metric"]) for x in metric_mentions(text, source_hint)}
+    grounded = {(x["source"], x["metric"]) for x in metric_mentions(text, source_hint, available_sources)}
     planned = {
         ("ga4" if task.plan.tool == "realtime" else task.plan.tool, task.plan.metric)
         for task in tasks
