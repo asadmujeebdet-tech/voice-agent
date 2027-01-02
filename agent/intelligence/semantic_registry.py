@@ -68,10 +68,9 @@ def _nearest_source(q, start, end):
     return positions[0][1] if positions[0][0] <= 60 else ""
 
 
-def metric_mentions(text):
+def metric_mentions(text, source_hint=""):
     """Return unique source/metric candidates explicitly grounded in the wording."""
     q = str(text).casefold()
-    sources = source_mentions(q)
     found = []
     for (source, metric), aliases in SEMANTICS.items():
         if metric not in METRICS.get(source, ()):
@@ -103,7 +102,9 @@ def metric_mentions(text):
         generic = {"revenue", "total revenue", "earnings", "earning", "income", "kamai", "kamaya", "آمدنی", "کمائی", "کمایٔی", "ਕਮਾਈ", "clicks", "impressions", "ctr", "conversions", "interactions", "spend", "spending", "cost"}
         explicit_alias = any(term not in generic for term in matched)
         grounded_here = any(
-            _nearest_source(q, match.start(), match.end()) == source
+            (
+                _nearest_source(q, match.start(), match.end()) or source_hint
+            ) == source
             for term in matched
             if term in generic
             for match in re.finditer(_pattern(term), q, re.I)
@@ -116,9 +117,9 @@ def metric_mentions(text):
     return list(unique.values())
 
 
-def is_compound_question(text):
+def is_compound_question(text, source_hint=""):
     """Only route clear multi-task language to the multi-task planner."""
-    mentions = metric_mentions(text)
+    mentions = metric_mentions(text, source_hint)
     if len(mentions) >= 2:
         return True
     q = str(text).casefold()
@@ -127,16 +128,26 @@ def is_compound_question(text):
     return cross_source and compare and len(mentions) >= 1
 
 
-def validate_request_semantics(text, tasks):
+def validate_request_semantics(text, tasks, source_hint="", context=None):
     """Reject model plans that omit or contradict explicitly named source/metric pairs."""
-    grounded = {(x["source"], x["metric"]) for x in metric_mentions(text)}
+    grounded = {(x["source"], x["metric"]) for x in metric_mentions(text, source_hint)}
     planned = {
         ("ga4" if task.plan.tool == "realtime" else task.plan.tool, task.plan.metric)
         for task in tasks
     }
+    previous = set()
+    if isinstance(context, dict):
+        for item in context.get("tasks", []):
+            old_plan = item.get("plan", {})
+            if old_plan.get("tool") and old_plan.get("metric"):
+                old_source = "ga4" if old_plan["tool"] == "realtime" else old_plan["tool"]
+                previous.add((old_source, old_plan["metric"]))
     missing = grounded - planned
+    extra = planned - grounded - previous
     if missing:
         raise ValueError("The structured plan omitted an explicitly requested metric.")
+    if extra:
+        raise ValueError("The structured plan added a metric not grounded in the question or prior request.")
     for source, metric in planned:
         if metric not in METRICS.get(source, ()):
             raise ValueError("Unsupported source/metric combination.")
