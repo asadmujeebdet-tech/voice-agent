@@ -43,13 +43,19 @@ def build_evidence(plan, resources, result):
         prior = ""
     if not value and result.get("portfolio"):
         parts = []
+        prior_parts = []
         for bucket in result["portfolio"]:
             item = _metric_card(bucket, plan.metric)
             if item:
                 bucket_value = str(item.get("value", "—"))
+                bucket_prior = str(item.get("prior", "—"))
                 if bucket_value.strip() not in ("", "—", "-"):
                     parts.append(f'{bucket.get("currency", "")}: {bucket_value}')
+                if bucket_prior.strip() not in ("", "—", "-"):
+                    prior_parts.append(f'{bucket.get("currency", "")}: {bucket_prior}')
         value = "; ".join(parts)
+        if not prior:
+            prior = "; ".join(prior_parts)
     if not value and not result.get("ranking"):
         raise Problem("The requested metric is absent from the reporting response.")
     partial = any("partial" in str(w).casefold() or "some accounts failed" in str(w).casefold() for w in warnings)
