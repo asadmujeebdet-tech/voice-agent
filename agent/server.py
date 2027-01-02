@@ -583,7 +583,7 @@ class Service:
             if is_compound_question(routed, current.source if current else "") or multi_followup:
                 request = self.planner.plan_analytics(
                     routed,
-                    previous_multi or previous,
+                    previous_multi if multi_followup else None,
                     current.source if current else "",
                     a.language,
                 )
