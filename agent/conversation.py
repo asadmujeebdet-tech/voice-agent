@@ -12,6 +12,31 @@ ALL = re.compile(
 )
 
 
+def resolve_entity_aliases(question, aliases):
+    """Rewrite colloquial entity names to their exact catalog names.
+
+    Deterministic and config-driven, e.g. {"voice changer":
+    "voice-translator-5067c"} turns "active users in Voice Changer"
+    into a question naming the exact GA4 property, so downstream
+    literal-name verification still holds. Longest alias first so
+    overlapping aliases resolve predictably.
+    """
+    text = question
+    matched = []
+    for alias, target in sorted(
+        (aliases or {}).items(), key=lambda kv: len(kv[0]), reverse=True
+    ):
+        alias = str(alias).strip()
+        target = str(target).strip()
+        if not alias or not target:
+            continue
+        pattern = r"(?<!\w)" + re.escape(alias) + r"(?!\w)"
+        if re.search(pattern, text, re.I):
+            text = re.sub(pattern, target, text, flags=re.I)
+            matched.append((alias, target))
+    return text, matched
+
+
 def message(text, lang, source="Voice Agent"):
     return dict(
         type="message",
@@ -34,7 +59,7 @@ def message(text, lang, source="Voice Agent"):
     )
 
 
-def request_plan(service, question, previous, selected, lang, resources):
+def request_plan(service, question, previous, selected, lang, resources, history=None):
     """Fast parsing is an optimization. Novel phrasing goes to local Qwen."""
     q = ALL.sub(" ", question).strip()
     slots = extract_slots(q)
@@ -83,7 +108,7 @@ def request_plan(service, question, previous, selected, lang, resources):
     ):
         try:
             return message(
-                service.planner.converse(q, language),
+                service.planner.converse(q, language, history=history),
                 language,
                 "Local assistant · general guidance",
             )
@@ -180,7 +205,12 @@ def request_plan(service, question, previous, selected, lang, resources):
     ):
         return p
     try:
-        p = service.planner.plan(q, previous, source, lang, {r.source for r in resources})
+        catalog = [
+            {"source": r.source, "name": r.name} for r in resources
+        ]
+        p = service.planner.plan(
+            q, previous, source, lang, {r.source for r in resources}, catalog=catalog
+        )
     except Problem as exc:
         return message(
             str(exc)

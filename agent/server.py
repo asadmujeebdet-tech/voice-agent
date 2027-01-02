@@ -23,7 +23,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
-from .conversation import ALL, request_plan, message
+from .conversation import ALL, request_plan, message, resolve_entity_aliases
 from .auth import OAuth
 from .core import ORIGIN, ROOT, Plan, Problem, Strict, settings, LABELS, METRICS
 from .google import Google
@@ -198,6 +198,7 @@ class Service:
             self.registry.register(name, getattr(readers, name))
         self.inventory_store = InventoryStore()
         self.inventory = self.inventory_store.load(self.auth.vault.ids())
+        self._refresh_hotwords()
         self.catalog = AccountCatalog()
         self.field_catalog = CatalogStore()
         self.query_executor = QueryExecutor(self.google)
@@ -205,6 +206,9 @@ class Service:
         self.analytics_graph = AnalyticsGraph()
         self.errors = {}
         self.context = {}
+        # Bounded in-memory chat history per session (never persisted):
+        # session -> [(timestamp, [{"role","content"}, ...]), ...]
+        self.chat_history = {}
         self.notice = ""
         self.lock = threading.RLock()
         self.discovery_lock = threading.Lock()
@@ -231,6 +235,15 @@ class Service:
                 logger.info("Local Whisper model warmed and ready.")
         except Exception:
             logger.warning("Local Whisper warmup failed; it will load on first use.")
+
+    def _refresh_hotwords(self):
+        names = [r.name for r in self.inventory]
+        names += list(getattr(self.cfg, "entity_aliases", {}).keys())
+        names += list(getattr(self.cfg, "entity_aliases", {}).values())
+        try:
+            self.stt.hotwords = [n for n in dict.fromkeys(names) if n][:40]
+        except Exception:
+            pass
 
     def accounts(self):
         profiles = []
@@ -319,6 +332,7 @@ class Service:
                 key=lambda r: (r.source, r.name.casefold(), r.key),
             )
             self.inventory = found
+            self._refresh_hotwords()
             self.errors = errors
             self.notice = ""
             self.inventory_store.save(found)
@@ -532,7 +546,9 @@ class Service:
                     )
                 if not group:
                     scope = "__all__"
-            routed = question
+            routed, _alias_hits = resolve_entity_aliases(
+                question, getattr(self.cfg, "entity_aliases", {})
+            )
             addresses = re.findall(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", question)
             if addresses:
                 if len(addresses) != 1 or scope == "__all__" or group:
@@ -619,6 +635,11 @@ class Service:
                     if len(self.context) > 40:
                         self.context.pop(next(iter(self.context)))
                 return result
+            history = [
+                entry
+                for _ts, entries in self.chat_history.get(a.session, [])
+                for entry in entries
+            ][-8:]
             p = request_plan(
                 self,
                 routed,
@@ -626,8 +647,10 @@ class Service:
                 current.source if current else "",
                 a.language,
                 options,
+                history=history,
             )
             if isinstance(p, dict):
+                self._remember_chat(a.session, question, p.get("answer", ""))
                 return p
         self.record_timing("routing", (time.perf_counter() - started) * 1000)
         if not resources:
@@ -771,7 +794,32 @@ class Service:
                 if len(self.context) > 40:
                     self.context.pop(next(iter(self.context)))
                 self.dialogue.clear(a.session)
-        return add_default_period_note(result, question, p)
+        result = add_default_period_note(result, question, p)
+        if a.question:
+            self._remember_chat(a.session, question, result.get("answer", ""))
+        return result
+
+    def _remember_chat(self, session, question, answer):
+        if not question or not answer:
+            return
+        now = time.monotonic()
+        turns = [
+            (ts, entries)
+            for ts, entries in self.chat_history.get(session, [])
+            if ts + 1800 > now
+        ]
+        turns.append(
+            (
+                now,
+                [
+                    {"role": "user", "content": str(question)[:600]},
+                    {"role": "assistant", "content": str(answer)[:600]},
+                ],
+            )
+        )
+        self.chat_history[session] = turns[-6:]
+        if len(self.chat_history) > 40:
+            self.chat_history.pop(next(iter(self.chat_history)))
 
     def account_choices(self, a, question, plan, resources, allow_all=True):
         state = self.dialogue.begin(a.session, question, plan.model_dump())

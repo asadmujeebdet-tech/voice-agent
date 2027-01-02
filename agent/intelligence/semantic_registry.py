@@ -10,6 +10,10 @@ from ..core import METRICS
 # Each canonical metric maps to source-specific language. Generic words such as
 # "revenue" remain ambiguous until a source is stated or selected by the user.
 SEMANTICS = {
+    ("ga4", "new_users"): ("new users", "new user"),
+    ("ga4", "total_users"): ("total users", "total user"),
+    ("ga4", "engaged_sessions"): ("engaged sessions", "engaged session"),
+    ("ga4", "engagement_rate"): ("engagement rate",),
     ("ga4", "users"): ("active users", "active user", "users", "user count", "audience", "users"),
     ("ga4", "events"): ("events", "event count", "event volume"),
     ("ga4", "sessions"): ("sessions", "session count", "visits"),

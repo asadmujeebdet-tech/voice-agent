@@ -17,6 +17,10 @@ SOURCE_TERMS = {
     ),
 }
 METRIC_TERMS = {
+    "new_users": ("new users", "new user"),
+    "total_users": ("total users", "total user"),
+    "engaged_sessions": ("engaged sessions", "engaged session"),
+    "engagement_rate": ("engagement rate",),
     "users": ("active users", "users", "active user", "صارفین", "یوزرز"),
     "sessions": ("sessions", "session"),
     "key_events": ("key events", "key event"),
@@ -161,14 +165,41 @@ def extract_slots(text):
             for x in ("compared with last week", "week over week", "مقابلہ پچھلے ہفتے")
         )
         else "",
-        "action": "trend"
+        "action": "funnel"
+        if any(
+            _has_phrase(text, x)
+            for x in ("funnel", "drop off", "drop-off", "dropoff", "drop from")
+        )
+        else "trend"
         if _has_phrase(text, "trend")
         else "rank"
         if any(
             _has_phrase(text, x) for x in ("top", "highest", "lowest", "rank", "bottom")
         )
         else "summary",
-        "group": "mediation"
+        "group": "event"
+        if any(
+            _has_phrase(text, x)
+            for x in ("by event", "per event", "which event", "top events", "event name")
+        )
+        else "screen"
+        if any(
+            _has_phrase(text, x)
+            for x in ("by screen", "per screen", "which screen", "top screens")
+        )
+        else "version"
+        if any(
+            _has_phrase(text, x)
+            for x in (
+                "by version",
+                "per version",
+                "app version",
+                "latest version",
+                "which version",
+                "top versions",
+            )
+        )
+        else "mediation"
         if _has_phrase(text, "mediation")
         else "campaign"
         if _has_phrase(text, "campaign") or _has_phrase(text, "campaigns")

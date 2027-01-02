@@ -26,6 +26,10 @@ def explain(result):
         p["metric"],
         {
             "campaigns": "Non-removed campaigns",
+            "new_users": "New users",
+            "total_users": "Total users",
+            "engaged_sessions": "Engaged sessions",
+            "engagement_rate": "Engagement rate",
             "ad_requests": "Ad requests",
             "matched_requests": "Matched requests",
             "match_rate": "Match rate",

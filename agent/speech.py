@@ -52,6 +52,9 @@ class Whisper:
         self.path = HOME / "models" / cfg.whisper
         self.lock = threading.Lock()
         self.model = None
+        # Extra proper nouns (app/property names, aliases) that STT
+        # otherwise mangles; set by the server from the inventory.
+        self.hotwords = []
 
     def ready(self):
         return all(
@@ -87,10 +90,30 @@ class Whisper:
             try:
                 samples = pcm(data)
                 model = self._load_model()
+                hotwords = ", ".join(
+                    dict.fromkeys(
+                        [
+                            "Google Ads",
+                            "AdMob",
+                            "GA4",
+                            "CTR",
+                            "CPC",
+                            "eCPM",
+                            "active users",
+                            "sessions",
+                            *self.hotwords[:40],
+                        ]
+                    )
+                )[:500]
                 segments, info = model.transcribe(
                     samples,
-                    beam_size=1,
-                    hotwords="Google Ads, AdMob, GA4, CTR, CPC, eCPM",
+                    beam_size=5,
+                    hotwords=hotwords,
+                    initial_prompt=(
+                        "Marketing analytics question about Google Analytics, "
+                        "AdMob or Google Ads: active users, sessions, events, "
+                        "earnings, impressions, clicks, eCPM, campaigns, apps."
+                    ),
                     vad_filter=True,
                     language=language or None,
                     condition_on_previous_text=False,

@@ -169,6 +169,10 @@ def fast_plan(text, language="", source="", semantic=None):
     ):
         return None
     slots = extract_slots(text)
+    if slots["action"] == "funnel":
+        # Funnels need ordered step names; only the planner may propose
+        # them, and Plan validation bounds them.
+        return None
     if semantic:
         slots["metric"] = semantic.get("metric") or slots["metric"]
         slots["source"] = slots["source"] or semantic.get("source", "")

@@ -68,6 +68,9 @@ def fmt(value, metric, cc):
         val = f"{value:.3E}"
     if metric in ("spend", "revenue", "cpc", "ecpm"):
         return f"{val} {cc}"
+    if metric == "engagement_rate":
+        # GA4 returns a 0-1 ratio.
+        return f"{value * 100:,.2f}".rstrip("0").rstrip(".") + "%"
     if metric in ("ctr", "conversion_rate", "impression_ctr", "match_rate", "percent"):
         return val + "%"
     if metric == "ad_load_latency":
@@ -83,6 +86,51 @@ def outlier(points, value):
     if not mad:
         return (value != mid) if len(set(points)) == 1 else None
     return abs(value - mid) * Decimal("0.67449") > Decimal("3.5") * mad
+
+
+def funnel_steps(steps, values_by_name):
+    """Ordered drop-off from same-period unique-user counts per step.
+
+    This is an aggregate funnel (unique users per event/screen in the
+    period), not a sequential GA4 funnel exploration: a user counted
+    at a later step is not guaranteed to be a subset of an earlier
+    step, and returning users may skip intermediate steps. Callers
+    must surface that caveat. Missing steps count as 0 and are flagged.
+    """
+    out = []
+    first = None
+    previous = None
+    for name in steps:
+        value = values_by_name.get(name)
+        missing = value is None
+        value = 0 if missing else value
+        if first is None:
+            first = value
+        out.append(
+            {
+                "name": name,
+                "users": value,
+                "missing": missing,
+                "conversion_from_first_pct": (
+                    round(value * 100 / first, 1) if first else None
+                ),
+                "conversion_from_previous_pct": (
+                    round(value * 100 / previous, 1)
+                    if previous
+                    else (100.0 if previous is None and value else None)
+                ),
+                "drop_from_previous": (
+                    None if previous is None else previous - value
+                ),
+                "drop_from_previous_pct": (
+                    round((previous - value) * 100 / previous, 1)
+                    if previous
+                    else None
+                ),
+            }
+        )
+        previous = value
+    return out
 
 
 def by_id(rows):
@@ -263,5 +311,44 @@ def run(registry, p, r):
             "series": series,
             "warnings": list(dict.fromkeys(warnings)),
         }
+        if p.action == "funnel":
+            by_name = {name: v[p.metric] for _key, name, v in rank}
+            steps = funnel_steps(p.steps, by_name)
+            result["funnel"] = steps
+            result["ranking"] = [
+                {
+                    "id": s["name"],
+                    "name": s["name"],
+                    **cell(p.metric, s["users"], None),
+                }
+                for s in steps
+            ]
+            warnings.append(
+                "Aggregate funnel: unique users per step in the period, "
+                "not a sequential funnel. Returning users may skip steps."
+            )
+            result["warnings"] = list(dict.fromkeys(warnings))
+            if steps and steps[0]["users"]:
+                last = steps[-1]
+                biggest = max(
+                    steps[1:],
+                    key=lambda s: s["drop_from_previous_pct"] or 0,
+                    default=None,
+                )
+                answer = (
+                    f"{steps[0]['name']}: {fmt(steps[0]['users'], p.metric, r.currency)} users. "
+                    f"{last['name']}: {fmt(last['users'], p.metric, r.currency)} users "
+                    f"({last['conversion_from_first_pct']}% of the first step, "
+                    f"{round(100 - (last['conversion_from_first_pct'] or 0), 1)}% drop-off)."
+                )
+                if biggest and biggest["drop_from_previous"]:
+                    answer += (
+                        f" Biggest drop is before {biggest['name']}: "
+                        f"{fmt(biggest['drop_from_previous'], p.metric, r.currency)} users "
+                        f"({biggest['drop_from_previous_pct']}%)."
+                    )
+                result["answer"] = answer
+                result["spokenLanguage"] = p.language
+                return result
         result["answer"], result["spokenLanguage"] = explain(result)
         return result

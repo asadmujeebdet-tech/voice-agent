@@ -32,6 +32,11 @@ class Settings(Strict):
     publishers: list[str] = Field(default=[], max_length=30)
     prefetch_interval_minutes: int = Field(default=0, ge=0, le=1440)
     prefetch_ttl_seconds: int = Field(default=1800, ge=300, le=86400)
+    # Spoken/colloquial name -> exact GA4 property / AdMob app / Ads
+    # account name, e.g. {"voice changer": "voice-translator-5067c"}.
+    # Resolved deterministically before planning; the model never
+    # invents an entity mapping.
+    entity_aliases: dict[str, str] = Field(default_factory=dict, max_length=100)
 
     @model_validator(mode="after")
     def safety(self):
@@ -53,7 +58,17 @@ def settings():
 
 Source = Literal["ga4", "realtime", "admob", "ads", "clarify"]
 METRICS = {
-    "ga4": ("users", "events", "sessions", "key_events", "revenue"),
+    "ga4": (
+        "users",
+        "new_users",
+        "total_users",
+        "events",
+        "sessions",
+        "engaged_sessions",
+        "engagement_rate",
+        "key_events",
+        "revenue",
+    ),
     "realtime": ("users", "events"),
     "ads": (
         "spend",
@@ -80,7 +95,7 @@ METRICS = {
     ),
 }
 GROUPS = {
-    "ga4": {"total", "app", "campaign"},
+    "ga4": {"total", "app", "campaign", "event", "screen", "version"},
     "realtime": {"total"},
     "ads": {"total", "campaign", "app"},
     "admob": {"total", "app", "mediation"},
@@ -97,6 +112,10 @@ class Plan(Strict):
     tool: Source
     metric: Literal[
         "users",
+        "new_users",
+        "total_users",
+        "engaged_sessions",
+        "engagement_rate",
         "events",
         "sessions",
         "key_events",
@@ -117,8 +136,10 @@ class Plan(Strict):
         "ecpm",
         "ad_load_latency",
     ] = "revenue"
-    group: Literal["app", "campaign", "total", "mediation"] = "total"
-    action: Literal["summary", "rank", "trend", "anomaly"] = "summary"
+    group: Literal[
+        "app", "campaign", "total", "mediation", "event", "screen", "version"
+    ] = "total"
+    action: Literal["summary", "rank", "trend", "anomaly", "funnel"] = "summary"
     period: Literal[
         "today",
         "yesterday",
@@ -144,6 +165,14 @@ class Plan(Strict):
     language: str = Field(default="en", pattern="^[a-z]{2,3}$")
     limit: int = Field(default=10, ge=1, le=100)
     order: Literal["high", "low"] = "high"
+    # GA4 only, "field=value" with an allowlisted field, e.g.
+    # "appVersion=1.55" or "eventName=Splash_Launch" or
+    # "customEvent:sound_name=air_horn". Validated in check() below;
+    # the model can never inject an arbitrary GA4 dimension/filter.
+    dimension_filter: str = Field(default="", max_length=220)
+    # Ordered GA4 event/screen names for action="funnel",
+    # e.g. ["SplashActivity", "LanguageActivity", "MainLandingActivity"].
+    steps: list[str] = Field(default_factory=list, max_length=8)
 
     @model_validator(mode="after")
     def check(self):
@@ -155,6 +184,35 @@ class Plan(Strict):
             raise ValueError("Choose an entity group")
         if self.group == "total" and self.action == "rank":
             raise ValueError("Choose an entity group")
+        if self.dimension_filter:
+            if self.tool != "ga4":
+                raise ValueError("Dimension filters are GA4 only")
+            field, sep, value = self.dimension_filter.partition("=")
+            allowed = {
+                "eventName",
+                "unifiedScreenClass",
+                "unifiedScreenName",
+                "appVersion",
+                "platform",
+                "country",
+            }
+            if not sep or not value or "=" in value:
+                raise ValueError("Use dimension_filter as field=value")
+            if field not in allowed and not re.fullmatch(
+                r"custom(Event|User):[A-Za-z0-9_]{1,40}", field
+            ):
+                raise ValueError("Unsupported GA4 filter field")
+        if self.action == "funnel":
+            if self.tool != "ga4" or self.group not in ("event", "screen"):
+                raise ValueError("Funnels are GA4 event/screen only")
+            steps = [s.strip() for s in self.steps if s and s.strip()]
+            if len(steps) < 2 or len(set(steps)) != len(steps):
+                raise ValueError("A funnel needs at least two distinct steps")
+            if any(len(s) > 100 for s in steps):
+                raise ValueError("Funnel step names are too long")
+            self.steps = steps
+        elif self.steps:
+            raise ValueError("Steps are only used by funnel plans")
         if (self.period == "rolling") != bool(self.days):
             raise ValueError("A rolling period requires a day count")
         if self.tool == "realtime":

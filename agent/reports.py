@@ -262,8 +262,12 @@ class Reports:
         url = f"https://analyticsdata.googleapis.com/v1beta/properties/{r.id}:{method}"
         metric = {
             "users": "activeUsers",
+            "new_users": "newUsers",
+            "total_users": "totalUsers",
             "events": "eventCount",
             "sessions": "sessions",
+            "engaged_sessions": "engagedSessions",
+            "engagement_rate": "engagementRate",
             "revenue": "totalRevenue",
             "key_events": "keyEvents",
         }[p.metric]
@@ -271,6 +275,9 @@ class Reports:
             "total": [],
             "app": ["streamId", "streamName", "platform"],
             "campaign": ["sessionCampaignId", "sessionCampaignName"],
+            "event": ["eventName"],
+            "screen": ["unifiedScreenClass"],
+            "version": ["appVersion"],
         }[p.group]
         output = Batch(r.currency)
         if p.group == "app":
@@ -295,6 +302,27 @@ class Reports:
                 ]
                 if p.metric == "revenue":
                     body["currencyCode"] = r.currency
+                if getattr(p, "dimension_filter", ""):
+                    field, _, value = p.dimension_filter.partition("=")
+                    body["dimensionFilter"] = {
+                        "filter": {
+                            "fieldName": field,
+                            "stringFilter": {
+                                "matchType": "EXACT",
+                                "value": value,
+                            },
+                        }
+                    }
+                if p.action == "funnel" and p.steps:
+                    field = (
+                        "eventName" if p.group == "event" else "unifiedScreenClass"
+                    )
+                    body["dimensionFilter"] = {
+                        "filter": {
+                            "fieldName": field,
+                            "inListFilter": {"values": list(p.steps)},
+                        }
+                    }
             data = self.g.request(r.owner, "ga4", url, body=body)
             meta = data.get("metadata", {})
             if meta.get("schemaRestrictionResponse", {}).get(
@@ -323,7 +351,10 @@ class Reports:
                 stamp = day(values.pop(0)) if daily else ""
                 key = label = "Total"
                 if values:
-                    key, label = values[:2]
+                    if len(values) == 1:
+                        key = label = values[0]
+                    else:
+                        key, label = values[:2]
                     if p.group == "app" and values[2].lower() not in ("android", "ios"):
                         continue
                     if p.group == "campaign" and key in ("", "(not set)", "(direct)"):
@@ -339,7 +370,14 @@ class Reports:
             return results
 
         output.rows = fetch(not live)
-        if not live and output.rows and p.metric in ("users", "sessions"):
+        if not live and output.rows and p.metric in (
+            "users",
+            "new_users",
+            "total_users",
+            "sessions",
+            "engaged_sessions",
+            "engagement_rate",
+        ):
             output.totals = fetch(False)
         return output
 
