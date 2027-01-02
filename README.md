@@ -131,6 +131,19 @@ The graph has no generic HTTP, shell, SQL or GAQL execution tool. It does not re
 
 The graph is an orchestration layer, not a replacement for the existing voice pipeline. faster-whisper, Silero VAD and Piper remain unchanged.
 
+## Voice runtime reliability (inspired by local-livekit)
+
+The project selectively applies useful engineering patterns from [mahimairaja/local-livekit](https://github.com/mahimairaja/local-livekit), without importing its LiveKit runtime or replacing the existing Windows application.
+
+- **Local-only model boundary:** speech recognition, language planning and speech synthesis remain local. Google reporting requests are the only network-dependent part of an analytics question.
+- **Reuse model instances:** faster-whisper and Piper keep loaded model/voice instances and protect inference with locks rather than reloading assets on every turn.
+- **Turn handling:** the existing Silero VAD, pre-roll buffer, end-of-speech detection and sustained-speech barge-in remain the voice session's turn controller.
+- **Microphone diagnostics:** the first two seconds of received PCM are checked for exact digital silence. If the input contains only zero samples, the UI displays a non-fatal warning about Windows microphone permissions, device selection and headset mute. Quiet but nonzero input does not trigger this warning.
+- **Sentence-level speech output:** Piper synthesizes sentence chunks independently so the existing browser playback can stop between chunks when a user interrupts.
+- **Pipeline regression tests:** mocked WebSocket tests cover speech turns, interruptions, audio framing and microphone diagnostics without requiring a real microphone or downloaded speech models.
+
+The reference repository demonstrates a fully local LiveKit pipeline with sherpa-onnx streaming STT, Kokoro TTS, a local turn detector and RNNoise. Those components are not drop-in replacements for this app: it uses FastAPI/WebSockets, faster-whisper, Piper, Silero VAD and Ollama/Qwen3. In particular, the reference's tiny SmolLM2 setup is a pipeline demonstration, not a replacement for Qwen3's analytics reasoning. RNNoise and sherpa-onnx are therefore not added as new dependencies in this phase.
+
 ## Google API credentials
 
 Voice Agent uses Google OAuth to read reporting data from accounts the signed-in Google user is allowed to access.
