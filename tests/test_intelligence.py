@@ -39,6 +39,18 @@ class SemanticRegistryTests(unittest.TestCase):
         }
         self.assertEqual(found, {("admob", "clicks")})
 
+    def test_ad_impressions_follow_the_named_source(self):
+        google = {
+            (x["source"], x["metric"])
+            for x in metric_mentions("Show Google Ads ad impressions")
+        }
+        admob = {
+            (x["source"], x["metric"])
+            for x in metric_mentions("Show AdMob ad impressions")
+        }
+        self.assertEqual(google, {("ads", "impressions")})
+        self.assertEqual(admob, {("admob", "impressions")})
+
     def test_selected_source_resolves_compound_generic_metrics(self):
         found = {
             (x["source"], x["metric"])
