@@ -830,8 +830,9 @@ def create(s):
         try:
             res = await call_next(req)
         except Exception:
+            logger.exception("Unhandled request failure: %s %s", req.method, path)
             res = fail(
-                "Unexpected response or local configuration error. Check health and refresh accounts.",
+                "The request failed unexpectedly. The error was recorded in the local server console; retry after checking that message.",
                 502,
             )
         res.headers.update(
