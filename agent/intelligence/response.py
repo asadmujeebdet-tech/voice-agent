@@ -1,5 +1,5 @@
 """Compose multi-source replies exclusively from verified report-reader output."""
-from .calculations import cross_source_financial_difference
+from .calculations import cross_source_financial_difference, same_metric_change
 
 
 def compose_response(request, results, evidence):
@@ -17,6 +17,16 @@ def compose_response(request, results, evidence):
     distinction = cross_source_financial_difference(evidence)
     if distinction and not distinction.get("available", True):
         warnings.append(distinction["reason"])
+    calculations = []
+    if "compare" in request.analysis or any(x.plan.compare != "none" for x in request.tasks):
+        for item in evidence:
+            change = same_metric_change([item])
+            if change:
+                calculations.append(change)
+                lines.append(
+                    f'{item.source.upper()} {item.metric.replace("_", " ")} changed by '
+                    f'{change["delta"]} {item.currency} ({change["percent_change"]}%) versus its comparison period.'
+                )
     if not lines:
         lines.append("No verified reporting values were returned. No figures have been assumed.")
     return {
@@ -39,6 +49,7 @@ def compose_response(request, results, evidence):
         "series": [],
         "portfolio": portfolio,
         "evidence": [x.model_dump() for x in evidence],
+        "calculations": calculations,
         "warnings": list(dict.fromkeys(warnings)),
         "answer": " ".join(lines),
         "spokenLanguage": request.language,
