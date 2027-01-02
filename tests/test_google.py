@@ -17,7 +17,7 @@ def client(fn):
     auth = Mock()
     auth.access.return_value = "fixture"
     auth.vault.get.return_value = "fixture"
-    return Google(auth, Settings(), httpx.Client(transport=httpx.MockTransport(fn)))
+    return Google(auth, Settings(ads_developer_token="fixture-token"), httpx.Client(transport=httpx.MockTransport(fn)))
 
 
 def account(source):
@@ -35,7 +35,10 @@ class Discovery(unittest.TestCase):
     def test_all(self):
         def reply(req):
             url = req.url.path
-            self.assertNotIn("developer-token", req.headers)
+            if "googleads.googleapis.com" in req.url.host:
+                self.assertEqual(req.headers["developer-token"], "fixture-token")
+            else:
+                self.assertNotIn("developer-token", req.headers)
             if url.endswith("accountSummaries"):
                 data = {
                     "accountSummaries": [
@@ -134,6 +137,16 @@ class AnalyticsAPI(unittest.TestCase):
         )
 
 
+
+    def test_ads_requires_developer_token(self):
+        auth = Mock()
+        auth.access.return_value = "fixture"
+        google = Google(auth, Settings(), httpx.Client(transport=httpx.MockTransport(
+            lambda req: httpx.Response(200, json={})
+        )))
+        with self.assertRaisesRegex(Problem, "developer token"):
+            google.request("owner", "ads", "https://googleads.googleapis.com/v26/customers/123/googleAds:search", body={"query": "SELECT customer.id FROM customer"})
+
 class Network(unittest.TestCase):
     def test_micros(self):
         payload = [
@@ -181,7 +194,7 @@ class Ads(unittest.TestCase):
     def test_query(self):
         def reply(req):
             self.assertEqual(req.headers["login-customer-id"], "55")
-            self.assertNotIn("developer-token", req.headers)
+            self.assertEqual(req.headers["developer-token"], "fixture-token")
             body = json.loads(req.content)
             self.assertNotIn("user-input", body["query"])
             if "pageToken" in body:
