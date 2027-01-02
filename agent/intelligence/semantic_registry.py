@@ -98,7 +98,7 @@ def metric_mentions(text, source_hint=""):
         if not matched:
             continue
         # Source-specific aliases are safe. Generic aliases require nearby source
-        # context or a single explicit source; otherwise the caller must clarify.
+        # context; otherwise the caller must clarify.
         generic = {"revenue", "total revenue", "earnings", "earning", "income", "kamai", "kamaya", "آمدنی", "کمائی", "کمایٔی", "ਕਮਾਈ", "clicks", "impressions", "ctr", "conversions", "interactions", "spend", "spending", "cost"}
         explicit_alias = any(term not in generic for term in matched)
         grounded_here = any(
@@ -146,6 +146,8 @@ def validate_request_semantics(text, tasks, source_hint="", context=None):
     extra = planned - grounded - previous
     if missing:
         raise ValueError("The structured plan omitted an explicitly requested metric.")
+    if context and not grounded and previous - planned:
+        raise ValueError("The follow-up dropped tasks from the previous analytics request.")
     if extra:
         raise ValueError("The structured plan added a metric not grounded in the question or prior request.")
     for source, metric in planned:
