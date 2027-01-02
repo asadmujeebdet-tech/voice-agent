@@ -45,6 +45,8 @@ from .query.spec import QuerySpec
 from .query.validate import validate_query
 from .query.execute import QueryExecutor
 from .intelligence.graph import ReportGraph
+from .intelligence.multi_graph import AnalyticsGraph
+from .intelligence.semantic_registry import is_compound_question
 
 logger = logging.getLogger(__name__)
 
@@ -200,6 +202,7 @@ class Service:
         self.field_catalog = CatalogStore()
         self.query_executor = QueryExecutor(self.google)
         self.report_graph = ReportGraph()
+        self.analytics_graph = AnalyticsGraph()
         self.errors = {}
         self.context = {}
         self.notice = ""
@@ -382,6 +385,46 @@ class Service:
                 self.catalog.prune(found)
             return self.accounts()
 
+    def run_analytics_request(self, request, options, current, scope, allow_many=False):
+        """Resolve every task against the caller's authorized inventory before execution."""
+        resources_by_source = {}
+        for task in request.tasks:
+            plan = task.plan
+            source = "ga4" if plan.tool == "realtime" else plan.tool
+            if current and current.source != source:
+                raise Problem(
+                    "This multi-source question conflicts with the selected account. Switch the account picker to Auto."
+                )
+            candidates = [r for r in options if r.source == source]
+            if plan.account:
+                needle = plan.account.casefold()
+                exact = [r for r in candidates if needle in (r.name.casefold(), r.id)]
+                candidates = exact or [
+                    r for r in candidates if needle in r.name.casefold()
+                ]
+            if not candidates:
+                raise Problem(
+                    f"No authorized {source} account is available for this task. Check Google Accounts."
+                )
+            if len(candidates) > 1 and not allow_many:
+                raise Problem(
+                    f"More than one {source} account matches. Select a specific account or explicitly choose All accounts."
+                )
+            if source in resources_by_source:
+                existing = {r.key for r in resources_by_source[source]}
+                incoming = {r.key for r in candidates}
+                if existing != incoming:
+                    raise Problem("Tasks for the same source resolved to different accounts.")
+            else:
+                resources_by_source[source] = candidates
+        return self.analytics_graph.run(
+            request,
+            resources_by_source,
+            self.registry,
+            cache=self.cache,
+            ttl=self.prefetch_ttl,
+        )
+
     def ask(self, a):
         started = time.perf_counter()
         if bool(a.plan) == bool(a.question):
@@ -512,6 +555,20 @@ class Service:
                     "en",
                 )
             options = group or ([current] if current else resources)
+            if is_compound_question(routed):
+                request = self.planner.plan_analytics(
+                    routed,
+                    previous,
+                    current.source if current else "",
+                    a.language,
+                )
+                return self.run_analytics_request(
+                    request,
+                    options,
+                    current,
+                    scope,
+                    allow_many=(scope == "__all__" or bool(group)),
+                )
             p = request_plan(
                 self,
                 routed,
