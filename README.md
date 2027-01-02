@@ -5,7 +5,7 @@ A multilingual, voice-first marketing analytics assistant for **Google Ads, AdMo
 ## Architecture
 
 - **LLM:** Ollama running locally on your Windows PC. The default model is `qwen3:4b`.
-- **Agent orchestration:** LangGraph routes validated report plans to source-specific, read-only Python reporting tools.
+- **Agent orchestration:** LangGraph validates and executes bounded multi-task analytics requests across registered, read-only Python reporting tools. A deterministic semantic registry grounds business terminology before execution.
 - **Speech recognition:** faster-whisper running locally.
 - **Voice activity detection:** local Silero VAD when its optional model is installed; otherwise the built-in detector.
 - **Text-to-speech:** Piper running locally with downloaded voice files.
@@ -116,20 +116,39 @@ Ollama model library: [ollama.com/library](https://ollama.com/library)
 
 Do not remove the configured model while Voice Agent is using it.
 
-## Analytics agent execution
+## Analytics intelligence and execution
 
-A reporting request follows this controlled path:
+A reporting request follows a controlled, evidence-grounded workflow:
 
-1. The existing multilingual router checks common requests and uses local Qwen3 for requests that need language understanding.
-2. Qwen3 returns a constrained report plan. Pydantic and the existing planner checks validate the source, metric, period, account and filter.
-3. The application resolves the selected account from its locally authorized inventory. The model cannot choose an account that the user has not connected or selected.
-4. LangGraph routes a single-account request to one of three source-specific nodes: GA4, Google Ads or AdMob. Realtime GA4 requests use the GA4 node.
-5. The node calls the existing read-only Python reporting reader. Existing multi-account and portfolio requests continue through the deterministic portfolio aggregator.
-6. Python formats and calculates the report. The model does not create or alter returned metric values.
+1. The existing multilingual router handles familiar single-metric questions. Clear compound questions are sent to local Qwen3 as a structured multi-task request.
+2. The semantic registry maps business terms to canonical source/metric pairs. Generic terms such as "revenue", "earnings" and "cost" are source-aware; ambiguous wording is not silently converted into a metric.
+3. Qwen3 returns a strict Pydantic `AnalyticsRequest` containing two to four validated reporting tasks. Every task uses the existing `Plan` contract. The request validator rejects duplicate tasks, unsupported source/metric pairs, inconsistent date windows and mixed realtime/historical requests.
+4. The application resolves each task against the locally authorized account inventory. The model cannot choose a resource that is not in that inventory. Multiple matching accounts require an explicit account selection or the user's All accounts scope.
+5. LangGraph runs a bounded workflow: authorize resources, execute registered reporting readers, build evidence from returned report cards, and compose the answer. The graph reuses the existing cache, per-source readers and portfolio aggregation logic.
+6. The evidence record preserves source, metric, resource, resource ID, timezone, currency, reporting range, fetch time, value, comparison value and completeness status.
+7. Python performs supported period-change calculations from exact backend values. GA4 revenue, AdMob estimated earnings and Google Ads spend are deliberately kept separate; unlike financial measures are never subtracted or added together.
+8. The final multi-source answer is composed from reporting-reader output and verified evidence. Qwen3 does not invent or rewrite metric values.
 
-The graph has no generic HTTP, shell, SQL or GAQL execution tool. It does not receive OAuth tokens or credential-vault access. Google API requests remain in the existing connector layer, which enforces the app's read-only request patterns. If the local model is unavailable, direct report selections and the deterministic reporting paths remain available.
+Short follow-ups to a multi-task request retain its task list and update only the date or entity explicitly changed. Conversation context is bounded to the existing session TTL and is not written to disk.
 
-The graph is an orchestration layer, not a replacement for the existing voice pipeline. faster-whisper, Silero VAD and Piper remain unchanged.
+### Tool and security boundaries
+
+- The LLM receives no OAuth tokens, credential-vault handles, HTTP clients, shell access, SQL execution or GAQL execution.
+- LangGraph can call only the existing registered GA4, Google Ads and AdMob reporting readers.
+- The multi-task graph accepts only pre-authorized `Resource` objects supplied by the service.
+- Each request is limited to four tasks; execution is sequential and bounded. Multi-account fan-out uses the existing portfolio safeguards.
+- No write tools exist. Campaigns, budgets and bids cannot be changed.
+- If a task lacks an authorized resource or verifiable metric evidence, the workflow fails closed rather than filling a missing value with zero.
+
+### Evaluation
+
+The starter semantic regression set is in `tests/fixtures/analytics_questions.json`. It covers English and Roman Urdu examples, source/metric disambiguation, single-metric requests and cross-source requests. Run the full suite with `Test.cmd` or:
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m unittest discover -s tests -t . -v
+```
+
+This is a starter regression set, not a claim of 95% production accuracy. Expand it with anonymized real user questions and measure intent, source, metric, date, entity, clarification and evidence accuracy before treating the assistant as production-ready.
 
 ## Voice runtime reliability (inspired by local-livekit)
 
