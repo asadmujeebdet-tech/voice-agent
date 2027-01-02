@@ -430,6 +430,8 @@ JSON schema:
                                 previous_values[key].add(str(previous_plan[key]).casefold())
                 previous_entities = context.get("entities", {}) if isinstance(context, dict) else {}
                 for entity_type, value in request.entities.items():
+                    if entity_type not in ("app", "campaign", "account"):
+                        raise Problem("The request contains an unsupported entity type.")
                     if (
                         value.casefold() not in question.casefold()
                         and str(previous_entities.get(entity_type, "")).casefold() != value.casefold()
