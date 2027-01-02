@@ -2,7 +2,11 @@
 
 import math
 import struct
+import threading
 from collections import deque
+
+_SESSION_CACHE = {}
+_SESSION_LOCK = threading.Lock()
 from pathlib import Path
 
 
@@ -48,9 +52,14 @@ class SileroVAD:
         import onnxruntime as ort
 
         self.np = np
-        self.session = ort.InferenceSession(
-            str(model_path), providers=["CPUExecutionProvider"]
-        )
+        cache_key = str(Path(model_path).resolve())
+        with _SESSION_LOCK:
+            self.session = _SESSION_CACHE.get(cache_key)
+            if self.session is None:
+                self.session = ort.InferenceSession(
+                    cache_key, providers=["CPUExecutionProvider"]
+                )
+                _SESSION_CACHE[cache_key] = self.session
         self.inputs = {x.name for x in self.session.get_inputs()}
         self.state = np.zeros((2, 1, 128), dtype=np.float32)
         self.context = np.zeros((1, 64), dtype=np.float32)
@@ -82,7 +91,7 @@ class SileroVAD:
                 if len(out) > 1:
                     self.state = out[1]
                 self.context = model_input[:, -64:]
-                result = probability >= 0.5
+                result = result or probability >= 0.5
             except Exception:
                 self.using_silero = False
                 self.pending.clear()

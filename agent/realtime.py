@@ -13,7 +13,7 @@ import uuid
 
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from .core import ORIGIN, Problem
+from .core import HOME, ORIGIN, Problem
 from .vad import create_vad
 
 
@@ -66,7 +66,8 @@ class VoiceSessions:
         answer_task = None
         answer_turn = None
         last_partial = 0.0
-        vad = create_vad(None)  # Cloud Whisper; use the built-in local VAD.
+        vad_path = HOME / "models" / "silero_vad.onnx"
+        vad = create_vad(vad_path)
         cancelled = set()
         transcription_tasks = set()
         final_pending_turn = None
@@ -254,7 +255,7 @@ class VoiceSessions:
                         spoken_bytes = 0
                         silence = 0.0
                         speaking = False
-                        vad = create_vad(None)
+                        vad = create_vad(vad_path)
                         last_partial = time.monotonic()
                         await ws.send_json(
                             {"type": "state", "state": "listening", "turn_id": turn}
@@ -288,7 +289,7 @@ class VoiceSessions:
                         interim.clear()
                         silence = 0.0
                         speaking = False
-                        vad = create_vad(None)
+                        vad = create_vad(vad_path)
                         last_partial = time.monotonic()
                         await ws.send_json(
                             {"type": "state", "state": "listening", "turn_id": turn}
@@ -352,7 +353,7 @@ class VoiceSessions:
                     spoken_bytes = 0
                     silence = 0.0
                     speaking = False
-                    vad = create_vad(None)
+                    vad = create_vad(vad_path)
                     await ws.send_json(
                         {"type": "state", "state": "listening", "turn_id": turn}
                     )
@@ -404,7 +405,7 @@ class VoiceSessions:
                     spoken_bytes = 0
                     speaking = False
                     silence = 0.0
-                    vad = create_vad(None)
+                    vad = create_vad(vad_path)
                     continue
 
                 if active:
