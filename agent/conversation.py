@@ -46,7 +46,12 @@ def request_plan(service, question, previous, selected, lang, resources):
             language,
         )
     if len(semantic) == 1:
-        slots["metric"] = slots["metric"] or semantic[0]["metric"]
+        if slots["source"] and slots["source"] != semantic[0]["source"]:
+            return message(
+                "The named metric does not belong to the stated data source. Please check the source or metric.",
+                lang or "en",
+            )
+        slots["metric"] = semantic[0]["metric"]
         slots["source"] = slots["source"] or semantic[0]["source"]
     language = lang or detect(q, (previous or {}).get("language", "en"))
     if re.search(r"(?i)\b(?:how many|number of|count|total)\b.*\bcampaigns?\b|\bcampaigns?\b.*\b(?:how many|count)\b", q):
