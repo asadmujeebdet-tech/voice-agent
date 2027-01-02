@@ -1,5 +1,7 @@
 import unittest
 from unittest.mock import patch
+import json
+from types import SimpleNamespace
 
 from agent.core import Plan, Problem, Resource
 from agent.intelligence.calculations import cross_source_financial_difference, same_metric_change
@@ -7,7 +9,7 @@ from agent.intelligence.evidence import Evidence
 from agent.intelligence.multi_graph import AnalyticsGraph
 from agent.intelligence.request import AnalyticsRequest
 from agent.intelligence.semantic_registry import is_compound_question, metric_mentions
-from agent.planner import Registry
+from agent.planner import Planner, Registry
 
 
 class SemanticRegistryTests(unittest.TestCase):
@@ -96,6 +98,71 @@ class AnalyticsRequestTests(unittest.TestCase):
                 self.request(),
                 {"admob": [self.resource("admob", "pub-1234567890123456")]},
                 Registry(),
+            )
+
+
+
+class StructuredPlannerTests(unittest.TestCase):
+    class Response:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            return self
+
+        def json(self):
+            return self.payload
+
+    class Client:
+        def __init__(self, content):
+            self.content = content
+
+        def get(self, _url, timeout=2):
+            return StructuredPlannerTests.Response({
+                "models": [{"name": "qwen3:4b"}]
+            })
+
+        def post(self, _url, json=None):
+            return StructuredPlannerTests.Response({
+                "message": {"content": self.content}
+            })
+
+    def payload(self, extra=False):
+        tasks = [
+            {"plan": {"tool": "admob", "metric": "revenue", "period": "last_month"}},
+            {"plan": {"tool": "ads", "metric": "spend", "period": "last_month"}},
+        ]
+        if extra:
+            tasks.append({"plan": {"tool": "ga4", "metric": "users", "period": "last_month"}})
+        return json.dumps({
+            "intent": "cross_source_analysis",
+            "language": "en",
+            "tasks": tasks,
+            "analysis": ["compare"],
+            "entities": {},
+        })
+
+    def test_qwen_structured_request_is_validated(self):
+        planner = Planner(
+            SimpleNamespace(model="qwen3:4b", threads=4),
+            client=self.Client(self.payload()),
+        )
+        request = planner.plan_analytics(
+            "Compare AdMob earnings with Google Ads spend last month"
+        )
+        self.assertEqual(
+            {(x.plan.tool, x.plan.metric) for x in request.tasks},
+            {("admob", "revenue"), ("ads", "spend")},
+        )
+
+    def test_qwen_cannot_add_an_unrequested_metric(self):
+        planner = Planner(
+            SimpleNamespace(model="qwen3:4b", threads=4),
+            client=self.Client(self.payload(extra=True)),
+        )
+        with self.assertRaises(Problem):
+            planner.plan_analytics(
+                "Compare AdMob earnings with Google Ads spend last month"
             )
 
 
