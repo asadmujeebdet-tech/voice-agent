@@ -413,11 +413,21 @@ JSON schema:
                 request = AnalyticsRequest.model_validate_json(raw)
                 request.language = language or detect(question, request.language)
                 validate_request_semantics(question, request.tasks)
+                previous_values = {"account": set(), "match": set()}
+                if isinstance(context, dict):
+                    for previous_task in context.get("tasks", []):
+                        previous_plan = previous_task.get("plan", {})
+                        for key in previous_values:
+                            if previous_plan.get(key):
+                                previous_values[key].add(str(previous_plan[key]).casefold())
                 for task in request.tasks:
                     plan = task.plan
                     for key in ("account", "match"):
                         value = getattr(plan, key)
-                        if value and value.casefold() not in question.casefold():
+                        if value and (
+                            value.casefold() not in question.casefold()
+                            and value.casefold() not in previous_values[key]
+                        ):
                             raise Problem(
                                 "I couldn't verify the account or app filter. Use its exact name."
                             )
