@@ -155,7 +155,7 @@ def _has_unparsed_terms(text, slots):
     return bool(re.findall(r"[^\W_]+", residual, flags=re.UNICODE))
 
 
-def fast_plan(text, language="", source=""):
+def fast_plan(text, language="", source="", semantic=None):
     language = language or detect(text)
     q = text.casefold().strip()
     if re.search(
@@ -169,6 +169,9 @@ def fast_plan(text, language="", source=""):
     ):
         return None
     slots = extract_slots(text)
+    if semantic:
+        slots["metric"] = semantic.get("metric") or slots["metric"]
+        slots["source"] = slots["source"] or semantic.get("source", "")
     tool = source or slots["source"]
     if source and slots["source"] and slots["source"] != source:
         if not (
