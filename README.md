@@ -55,7 +55,10 @@ The default configuration is:
   "voices": {},
   "publishers": [],
   "prefetch_interval_minutes": 0,
-  "prefetch_ttl_seconds": 1800
+  "prefetch_ttl_seconds": 1800,
+  "entity_aliases": {
+    "voice changer": "voice-translator-5067c"
+  }
 }
 ```
 
@@ -134,6 +137,29 @@ Google Ads requires a separate API developer token in addition to Google OAuth a
 If the file already contains other settings, add only the `ads_developer_token` property and preserve the existing JSON. Restart Voice Agent after saving. The application sends this value only as the required Google Ads API request header. It is not sent to Ollama.
 
 A developer token may be in Test or Explorer access. Google Ads API access level and customer permissions still apply; if Google rejects the token or project, the exact API error is shown in Google Accounts / the report response. Do not share the token publicly.
+
+## GA4 dimensions, funnels and entity aliases
+
+GA4 plans support breakdowns by event (`group: "event"`, dimension
+`eventName`), screen (`group: "screen"`, `unifiedScreenClass`) and app
+version (`group: "version"`, `appVersion`), plus metrics `new_users`,
+`total_users`, `engaged_sessions` and `engagement_rate`. A single
+allowlisted dimension filter can be applied, for example
+`dimension_filter: "appVersion=1.55"` or
+`dimension_filter: "customEvent:sound_name=air_horn"` (the sound name
+must be logged by the app and registered as a GA4 custom dimension).
+
+Drop-off questions use `action: "funnel"` with ordered `steps`, e.g.
+`["SplashActivity", "LanguageActivity", "MainLandingActivity"]`. This
+is an aggregate funnel (unique users per step in the period), not a
+sequential GA4 funnel exploration, and the answer says so.
+
+Colloquial entity names are resolved deterministically through
+`entity_aliases` in the local config (spoken name -> exact property/app
+name), and the planner receives the authorized resource names so it
+never has to invent an account. Plain conversation keeps bounded
+in-memory session history; account figures still come only from
+verified reporting readers.
 
 ## Analytics intelligence and execution
 
