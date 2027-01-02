@@ -32,6 +32,13 @@ class SemanticRegistryTests(unittest.TestCase):
         found = {(x["source"], x["metric"]) for x in metric_mentions("Show key events in GA4")}
         self.assertEqual(found, {("ga4", "key_events")})
 
+    def test_admob_ad_clicks_are_not_misclassified_as_google_ads(self):
+        found = {
+            (x["source"], x["metric"])
+            for x in metric_mentions("Show AdMob ad clicks")
+        }
+        self.assertEqual(found, {("admob", "clicks")})
+
     def test_selected_source_resolves_compound_generic_metrics(self):
         found = {
             (x["source"], x["metric"])
