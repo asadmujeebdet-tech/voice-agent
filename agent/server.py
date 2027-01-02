@@ -422,13 +422,20 @@ class Service:
                     raise Problem("Tasks for the same source resolved to different accounts.")
             else:
                 resources_by_source[source] = candidates
-        return self.analytics_graph.run(
-            request,
-            resources_by_source,
-            self.registry,
-            cache=self.cache,
-            ttl=self.prefetch_ttl,
-        )
+        try:
+            return self.analytics_graph.run(
+                request,
+                resources_by_source,
+                self.registry,
+                cache=self.cache,
+                ttl=self.prefetch_ttl,
+            )
+        except Problem:
+            raise
+        except (ValueError, KeyError, IndexError, ArithmeticError, TypeError):
+            raise Problem(
+                "Google returned incomplete fields for one of the requested metrics. Check account permissions and date ranges."
+            ) from None
 
     def ask(self, a):
         started = time.perf_counter()
