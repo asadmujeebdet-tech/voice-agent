@@ -37,7 +37,7 @@ def resolve_entity_aliases(question, aliases):
     return text, matched
 
 
-def counter_question(question, resources, aliases=None):
+def counter_question(question, resources, aliases=None, language="en"):
     """Human-like clarification for vague questions, with real choices.
 
     Returns {"slot", "question", "choices"} or None. Choices are built
@@ -48,7 +48,7 @@ def counter_question(question, resources, aliases=None):
     q = question.casefold()
     slots = extract_slots(question)
     vague = re.search(
-        r"\b(how is|how's|how are|performance|doing|chal raha|kaisa|kaisi)\b", q
+        r"(\b(how is|how's|how are|performance|doing|chal raha|kaisa|kaisi)\b|کیسا چل|کیسی چل|کارکردگی)", q
     )
     if vague and not slots["metric"]:
         names = []
@@ -69,7 +69,11 @@ def counter_question(question, resources, aliases=None):
                 )
             return {
                 "slot": "metric",
-                "question": "Which app do you mean — and should I check users, earnings, or both?",
+                "question": (
+                    "کس ایپ کی بات کر رہے ہیں — صارفین دیکھوں، آمدنی، یا دونوں؟"
+                    if language == "ur"
+                    else "Which app do you mean — and should I check users, earnings, or both?"
+                ),
                 "choices": choices[:6],
             }
     if (
@@ -81,7 +85,11 @@ def counter_question(question, resources, aliases=None):
         if "admob" in sources and "ga4" in sources:
             return {
                 "slot": "source",
-                "question": "AdMob earnings or GA4 revenue — and for which period?",
+                "question": (
+                    "ایڈموب کی آمدنی یا GA4 ریونیو — اور کس مدت کے لیے؟"
+                    if language == "ur"
+                    else "AdMob earnings or GA4 revenue — and for which period?"
+                ),
                 "choices": [
                     {
                         "label": "AdMob · all accounts · last 7 days",

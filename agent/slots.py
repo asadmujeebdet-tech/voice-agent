@@ -22,9 +22,9 @@ METRIC_TERMS = {
     "engaged_sessions": ("engaged sessions", "engaged session"),
     "engagement_rate": ("engagement rate",),
     "users": ("active users", "users", "active user", "صارفین", "یوزرز"),
-    "sessions": ("sessions", "session"),
+    "sessions": ("sessions", "session", "سیشنز", "سیشن"),
     "key_events": ("key events", "key event"),
-    "events": ("events", "event"),
+    "events": ("events", "event", "ایونٹس", "ایونٹ"),
     "conversion_rate": ("conversion rate", "cvr"),
     "cpc": ("cpc", "cost per click"),
     "interactions": ("interactions",),
@@ -129,6 +129,12 @@ def extract_slots(text):
     kal_is_whole_word = _has_phrase(text, "کل")
     kal_yesterday_context = (
         re.search(r"(?<!\w)کل\s+(?:کی|کا|کے|کو)(?!\w)", text) is not None
+        # Past-tense verb with کل means yesterday, not total/tomorrow:
+        # "کل کتنے فعال صارفین تھے" / "آمدنی کل کتنی تھی".
+        or (
+            kal_is_whole_word
+            and any(_has_phrase(text, x) for x in ("تھے", "تھی", "تھا"))
+        )
     )
     kal_total_context = any(
         _has_phrase(text, term) for term in ("total", "overall", "مجموعی")

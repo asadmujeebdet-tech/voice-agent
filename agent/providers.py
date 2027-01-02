@@ -99,6 +99,39 @@ class OllamaProvider:
         return response.json()["message"]["content"]
 
 
+    def chat_stream(self, messages, temperature=0.15, num_predict=320, num_ctx=8192):
+        """Yield tokens as Ollama generates them."""
+        payload = {
+            "model": self.cfg.model,
+            "stream": True,
+            "think": False,
+            "keep_alive": -1,
+            "messages": messages,
+            "options": {
+                "temperature": temperature,
+                "num_predict": num_predict,
+                "num_ctx": num_ctx,
+                "num_thread": self.cfg.threads,
+            },
+        }
+        with self.client.stream(
+            "POST", OLLAMA_LOCAL + "/chat", json=payload
+        ) as response:
+            response.raise_for_status()
+            for line in response.iter_lines():
+                if not line:
+                    continue
+                try:
+                    chunk = json.loads(line)
+                except ValueError:
+                    continue
+                token = chunk.get("message", {}).get("content", "")
+                if token:
+                    yield token
+                if chunk.get("done"):
+                    break
+
+
 class OpenAICompatibleProvider:
     """Paid API provider. Key from environment only."""
 
@@ -161,8 +194,63 @@ class OpenAICompatibleProvider:
         return response.json()["choices"][0]["message"]["content"]
 
 
+    def chat_stream(self, messages, temperature=0.15, num_predict=320, num_ctx=8192):
+        """Yield tokens from an OpenAI-compatible streaming endpoint."""
+        if self.status() != "Ready":
+            raise Problem("Paid API is not configured for streaming.")
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": num_predict,
+            "stream": True,
+        }
+        with self.client.stream(
+            "POST",
+            self.base + "/chat/completions",
+            json=payload,
+            headers={"Authorization": "Bearer " + self._key()},
+        ) as response:
+            response.raise_for_status()
+            for line in response.iter_lines():
+                if not line or not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(data)
+                    token = chunk["choices"][0]["delta"].get("content", "")
+                except (ValueError, KeyError, IndexError, TypeError):
+                    continue
+                if token:
+                    yield token
+
+
 def make_provider(cfg, client=None):
     provider = getattr(cfg, "provider", "ollama")
     if provider == "openai_compatible":
         return OpenAICompatibleProvider(cfg, client=client)
     return OllamaProvider(cfg, client=client)
+
+
+def _sentence_stream(token_iter):
+    """Yield complete sentences from a token stream for TTS playback.
+
+    Speech can start on the first sentence while the model is still
+    generating the rest — the main perceived-latency win.
+    """
+    import re
+
+    buffer = ""
+    for token in token_iter:
+        buffer += token
+        while True:
+            match = re.search(r"[.!?۔؟]\s+", buffer)
+            if not match:
+                break
+            sentence, buffer = buffer[: match.end()].strip(), buffer[match.end():]
+            if sentence:
+                yield sentence
+    if buffer.strip():
+        yield buffer.strip()

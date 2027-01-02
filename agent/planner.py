@@ -144,6 +144,35 @@ class Planner:
                     "The local model didn’t respond. Check Ollama in Settings and try again."
                 ) from None
 
+    def converse_stream(self, question, language, history=None):
+        """Yield reply sentences as they are generated, for TTS.
+
+        Plain text (no JSON schema) so tokens can stream; the same
+        no-account-figures rule applies and is enforced by prompt +
+        the caller never routing report questions here.
+        """
+        from .providers import _sentence_stream
+
+        system = load_prompt("converse", persona=persona(), language=language)
+        system = system.replace(
+            "Return JSON with a single field answer containing only the final user-facing reply.",
+            "Reply with plain sentences only, no JSON.",
+        )
+        messages = [
+            {"role": "system", "content": system},
+            *[
+                {"role": h["role"], "content": str(h["content"])[:600]}
+                for h in (history or [])[-8:]
+                if h.get("role") in ("user", "assistant") and h.get("content")
+            ],
+            {"role": "user", "content": question},
+        ]
+        if self.status() != "Ready":
+            raise Problem("Local model is not ready for conversation.")
+        yield from _sentence_stream(
+            self.provider.chat_stream(messages, temperature=0.15)
+        )
+
     def plan(self, question, context=None, source="", language="", available_sources=None, catalog=None):
         spec = {
             k: {"metrics": v, "groups": sorted(GROUPS[k])} for k, v in METRICS.items()

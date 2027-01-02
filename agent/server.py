@@ -15,6 +15,7 @@ from fastapi import FastAPI, Request, WebSocket
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import (
     FileResponse,
+    StreamingResponse,
     JSONResponse,
     PlainTextResponse,
     RedirectResponse,
@@ -604,7 +605,10 @@ class Service:
             options = group or ([current] if current else resources)
             if not current and not group:
                 cq = counter_question(
-                    routed, options, getattr(self.cfg, "entity_aliases", {})
+                    routed,
+                    options,
+                    getattr(self.cfg, "entity_aliases", {}),
+                    language=a.language or detect(routed),
                 )
                 if cq:
                     self.dialogue.begin(a.session, routed)
@@ -1127,6 +1131,33 @@ def create(s):
             raise Problem("The selected reporting resource is unavailable.")
         manager = r.manager if spec.source == "ads" else ""
         return s.query_executor.execute(r.owner, spec, manager)
+
+    @app.post("/api/converse-stream")
+    def converse_stream(a: Ask):
+        """Server-sent events: one event per spoken sentence.
+
+        The frontend can start Piper playback on the first sentence
+        while the model generates the rest.
+        """
+        import json as _json
+
+        history = [
+            entry
+            for _ts, entries in s.chat_history.get(a.session, [])
+            for entry in entries
+        ][-8:]
+
+        def events():
+            try:
+                for sentence in s.planner.converse_stream(
+                    a.question, a.language or detect(a.question), history=history
+                ):
+                    yield "data: " + _json.dumps({"sentence": sentence}) + "\n\n"
+            except Problem as exc:
+                yield "data: " + _json.dumps({"error": str(exc)}) + "\n\n"
+            yield "data: [DONE]\n\n"
+
+        return StreamingResponse(events(), media_type="text/event-stream")
 
     @app.post("/api/report")
     def report(a: Ask):
