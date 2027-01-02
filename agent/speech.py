@@ -59,23 +59,35 @@ class Whisper:
             for f in ("model.bin", "config.json", "tokenizer.json")
         )
 
+    def _load_model(self):
+        if self.model is None:
+            from faster_whisper import WhisperModel
+
+            self.model = WhisperModel(
+                str(self.path),
+                device="cpu",
+                compute_type="int8",
+                cpu_threads=self.cfg.threads,
+                local_files_only=True,
+            )
+        return self.model
+
+    def warmup(self):
+        """Load the local model once in the background, before the first voice turn."""
+        if not self.ready():
+            return False
+        with self.lock:
+            self._load_model()
+        return True
+
     def transcribe(self, data, language=""):
         if not self.ready():
             raise Problem("Whisper model missing. Run Models.cmd to enable dictation.")
         with self.lock:
             try:
                 samples = pcm(data)
-                if self.model is None:
-                    from faster_whisper import WhisperModel
-
-                    self.model = WhisperModel(
-                        str(self.path),
-                        device="cpu",
-                        compute_type="int8",
-                        cpu_threads=self.cfg.threads,
-                        local_files_only=True,
-                    )
-                segments, info = self.model.transcribe(
+                model = self._load_model()
+                segments, info = model.transcribe(
                     samples,
                     beam_size=1,
                     hotwords="Google Ads, AdMob, GA4, CTR, CPC, eCPM",
