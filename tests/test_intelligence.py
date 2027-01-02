@@ -8,7 +8,7 @@ from agent.intelligence.calculations import cross_source_financial_difference, s
 from agent.intelligence.evidence import Evidence
 from agent.intelligence.multi_graph import AnalyticsGraph
 from agent.intelligence.request import AnalyticsRequest
-from agent.intelligence.semantic_registry import is_compound_question, metric_mentions
+from agent.intelligence.semantic_registry import infer_source_hint, is_compound_question, metric_mentions
 from agent.planner import Planner, Registry
 
 
@@ -38,6 +38,28 @@ class SemanticRegistryTests(unittest.TestCase):
             for x in metric_mentions("Show clicks and impressions", "admob")
         }
         self.assertEqual(found, {("admob", "clicks"), ("admob", "impressions")})
+
+    def test_available_connectors_resolve_different_metrics_to_different_sources(self):
+        found = {
+            (x["source"], x["metric"])
+            for x in metric_mentions(
+                "Compare active users with ad spend",
+                available_sources={"ga4", "ads", "admob"},
+            )
+        }
+        self.assertEqual(found, {("ga4", "users"), ("ads", "spend")})
+        self.assertTrue(
+            is_compound_question(
+                "Compare active users with ad spend",
+                available_sources={"ga4", "ads", "admob"},
+            )
+        )
+
+    def test_unique_common_source_can_be_inferred_from_metric_combination(self):
+        self.assertEqual(
+            infer_source_hint("Compare spend and clicks", {"ads", "admob"}),
+            "ads",
+        )
 
 
 class AnalyticsRequestTests(unittest.TestCase):
