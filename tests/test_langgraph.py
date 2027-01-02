@@ -30,7 +30,7 @@ class LangGraphReportingTools(unittest.TestCase):
         )
         for tool, resource_source, metric in cases:
             with self.subTest(tool=tool):
-                plan = Plan(tool=tool, metric=metric)
+                plan = Plan(tool=tool, metric=metric, period="now" if tool == "realtime" else "last7")
                 resource = self.resource(resource_source)
                 with patch(
                     "agent.intelligence.graph._run_portfolio_resource",
