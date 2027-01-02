@@ -484,6 +484,8 @@ function App() {
             });
             setHistory((h) => [entry, ...h].slice(0, 30));
             setClarification(undefined);
+          } else if (event.type === "audio_warning") {
+            setError(event.message);
           } else if (event.type === "error") {
             const id = voiceMessages.current.get(event.turn_id);
             voiceMessages.current.delete(event.turn_id);
