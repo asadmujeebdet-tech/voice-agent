@@ -580,7 +580,7 @@ class Service:
                 and not hints_for_followup["metric"]
                 and not hints_for_followup["source"]
             )
-            if is_compound_question(routed) or multi_followup:
+            if is_compound_question(routed, current.source if current else "") or multi_followup:
                 request = self.planner.plan_analytics(
                     routed,
                     previous_multi or previous,
