@@ -399,9 +399,14 @@ class Service:
             if plan.account:
                 needle = plan.account.casefold()
                 exact = [r for r in candidates if needle in (r.name.casefold(), r.id)]
-                candidates = exact or [
+                matches = exact or [
                     r for r in candidates if needle in r.name.casefold()
                 ]
+                if len(matches) != 1:
+                    raise Problem(
+                        "The named account did not resolve to exactly one authorized resource. Select it in the account picker."
+                    )
+                candidates = matches
             if not candidates:
                 raise Problem(
                     f"No authorized {source} account is available for this task. Check Google Accounts."
