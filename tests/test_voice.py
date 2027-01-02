@@ -52,9 +52,11 @@ class Audio(TestCase):
                 sys.modules, {"faster_whisper": fake_module}
             ):
                 engine = Whisper(Settings())
+                self.assertTrue(engine.warmup())
+                warmed_model = engine.model
                 result = engine.transcribe(self.wav(1400))
                 self.assertEqual(result, {"text": "Hello", "language": "en"})
-                self.assertIsNotNone(engine.model)
+                self.assertIs(engine.model, warmed_model)
                 self.assertEqual(engine.model.kwargs["device"], "cpu")
                 self.assertEqual(engine.model.kwargs["compute_type"], "int8")
 
