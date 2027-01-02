@@ -595,12 +595,13 @@ class Service:
             source_hint = current.source if current else infer_source_hint(
                 routed, {resource.source for resource in options}
             )
-            if is_compound_question(routed, source_hint) or multi_followup:
+            if is_compound_question(routed, source_hint, {resource.source for resource in options}) or multi_followup:
                 request = self.planner.plan_analytics(
                     routed,
                     previous_multi if multi_followup else None,
                     source_hint,
                     a.language,
+                    {resource.source for resource in options},
                 )
                 result = self.run_analytics_request(
                     request,
