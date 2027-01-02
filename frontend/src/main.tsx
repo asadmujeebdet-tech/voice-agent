@@ -914,6 +914,23 @@ function App() {
                 />
                 {mic}
               </div>
+              <div className="connection-map" aria-label="Connected data sources">
+                {([
+                  ["ga4", "Google Analytics"],
+                  ["ads", "Google Ads"],
+                  ["admob", "AdMob"],
+                ] as const).map(([source, name]) => {
+                  const connected = accounts.resources.some((resource) => resource.source === source);
+                  const selectedSource = selected?.source === source;
+                  return (
+                    <div className={"connection-node" + (connected ? " is-connected" : "") + (selectedSource ? " is-selected" : "")} key={source}>
+                      <span className="connection-orb" />
+                      <span className="connection-name">{name}</span>
+                      <span className="connection-state">{connected ? (selectedSource ? "ACTIVE" : "CONNECTED") : "NOT CONNECTED"}</span>
+                    </div>
+                  );
+                })}
+              </div>
               <div className="hint">
                 {speaking
                   ? "Speaking · tap to interrupt"
