@@ -172,7 +172,7 @@ Return JSON with a single field answer containing only the final user-facing rep
                     "The local model didn’t respond. Check Ollama in Settings and try again."
                 ) from None
 
-    def plan(self, question, context=None, source="", language=""):
+    def plan(self, question, context=None, source="", language="", available_sources=None):
         spec = {
             k: {"metrics": v, "groups": sorted(GROUPS[k])} for k, v in METRICS.items()
         }
@@ -185,7 +185,7 @@ Previous validated request for short follow-ups only: {json.dumps(context, ensur
         from .intelligence.semantic_registry import metric_mentions
 
         slots = extract_slots(question)
-        semantic = metric_mentions(question, source)
+        semantic = metric_mentions(question, source, available_sources)
         if len(semantic) == 1:
             slots["metric"] = slots["metric"] or semantic[0]["metric"]
             slots["source"] = slots["source"] or semantic[0]["source"]
@@ -355,7 +355,7 @@ Periods: today, yesterday, last7, last28, last30, this_week, last_week, this_mon
         return plan
 
 
-    def plan_analytics(self, question, context=None, source="", language=""):
+    def plan_analytics(self, question, context=None, source="", language="", available_sources=None):
         """Create a bounded multi-task request; the semantic registry validates it."""
         from .intelligence.request import AnalyticsRequest
         from .intelligence.semantic_registry import validate_request_semantics
@@ -420,7 +420,7 @@ JSON schema:
                 raw = re.sub(r"^\x60\x60\x60(?:json)?|\x60\x60\x60$", "", raw).strip()
                 request = AnalyticsRequest.model_validate_json(raw)
                 request.language = language or detect(question, request.language)
-                validate_request_semantics(question, request.tasks, source, context)
+                validate_request_semantics(question, request.tasks, source, context, available_sources)
                 previous_values = {"account": set(), "match": set()}
                 if isinstance(context, dict):
                     for previous_task in context.get("tasks", []):
