@@ -30,7 +30,7 @@ class AnalyticsRequest(Strict):
     analysis: list[
         Literal["summarize", "compare", "trend", "rank", "cost_change", "diagnose"]
     ] = Field(default_factory=lambda: ["summarize"], max_length=6)
-    entities: dict[str, str] = Field(default_factory=dict)
+    entities: dict[Literal["app", "campaign", "account"], str] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def consistent_tasks(self):
