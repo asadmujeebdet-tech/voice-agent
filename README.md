@@ -5,6 +5,7 @@ A multilingual, voice-first marketing analytics assistant for **Google Ads, AdMo
 ## Architecture
 
 - **LLM:** Ollama running locally on your Windows PC. The default model is `qwen3:4b`.
+- **Agent orchestration:** LangGraph routes validated report plans to source-specific, read-only Python reporting tools.
 - **Speech recognition:** faster-whisper running locally.
 - **Voice activity detection:** local Silero VAD when its optional model is installed; otherwise the built-in detector.
 - **Text-to-speech:** Piper running locally with downloaded voice files.
@@ -14,7 +15,7 @@ A multilingual, voice-first marketing analytics assistant for **Google Ads, AdMo
 
 **No Hugging Face token or hosted LLM account is required.** Ollama downloads and runs the LLM model on your computer. The model is not sent to a hosted inference provider by this application. Your computer needs enough RAM and disk space for the selected model.
 
-The LLM only interprets language and proposes a constrained report plan. It does not receive Google credentials, execute SQL/GAQL, construct API URLs, or directly call Google APIs. Python validates the proposed plan and registered reporting readers retrieve the data.
+The LLM only interprets language and proposes a constrained report plan. LangGraph routes the validated plan to registered GA4, Google Ads or AdMob reporting tools. The graph does not expose credentials to the model, and the tools reuse the existing deterministic Python readers. The LLM cannot execute SQL/GAQL, construct API URLs, or directly call Google APIs.
 
 ## Requirements
 
@@ -114,6 +115,21 @@ Ollama model library: [ollama.com/library](https://ollama.com/library)
 | `ollama rm qwen3:4b` | Remove a model to reclaim disk space |
 
 Do not remove the configured model while Voice Agent is using it.
+
+## Analytics agent execution
+
+A reporting request follows this controlled path:
+
+1. The existing multilingual router checks common requests and uses local Qwen3 for requests that need language understanding.
+2. Qwen3 returns a constrained report plan. Pydantic and the existing planner checks validate the source, metric, period, account and filter.
+3. The application resolves the selected account from its locally authorized inventory. The model cannot choose an account that the user has not connected or selected.
+4. LangGraph routes a single-account request to one of three source-specific nodes: GA4, Google Ads or AdMob. Realtime GA4 requests use the GA4 node.
+5. The node calls the existing read-only Python reporting reader. Existing multi-account and portfolio requests continue through the deterministic portfolio aggregator.
+6. Python formats and calculates the report. The model does not create or alter returned metric values.
+
+The graph has no generic HTTP, shell, SQL or GAQL execution tool. It does not receive OAuth tokens or credential-vault access. Google API requests remain in the existing connector layer, which enforces the app's read-only request patterns. If the local model is unavailable, direct report selections and the deterministic reporting paths remain available.
+
+The graph is an orchestration layer, not a replacement for the existing voice pipeline. faster-whisper, Silero VAD and Piper remain unchanged.
 
 ## Google API credentials
 
