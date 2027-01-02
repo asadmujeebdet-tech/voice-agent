@@ -121,7 +121,7 @@ Do not remove the configured model while Voice Agent is using it.
 A reporting request follows a controlled, evidence-grounded workflow:
 
 1. The existing multilingual router handles familiar single-metric questions. Clear compound questions are sent to local Qwen3 as a structured multi-task request.
-2. The semantic registry maps business terms to canonical source/metric pairs. Generic terms such as "revenue", "earnings" and "cost" are source-aware; ambiguous wording is not silently converted into a metric.
+2. The semantic registry maps business terms to canonical source/metric pairs for both single-task and compound questions. It supports source-aware aliases, selected-source context and multilingual terms. Generic terms such as "revenue", "earnings" and "cost" are not silently assigned to the wrong platform.
 3. Qwen3 returns a strict Pydantic `AnalyticsRequest` containing two to four validated reporting tasks. Every task uses the existing `Plan` contract. The request validator rejects duplicate tasks, unsupported source/metric pairs, inconsistent date windows and mixed realtime/historical requests.
 4. The application resolves each task against the locally authorized account inventory. The model cannot choose a resource that is not in that inventory. Multiple matching accounts require an explicit account selection or the user's All accounts scope.
 5. LangGraph runs a bounded workflow: authorize resources, execute registered reporting readers, build evidence from returned report cards, and compose the answer. The graph reuses the existing cache, per-source readers and portfolio aggregation logic.
