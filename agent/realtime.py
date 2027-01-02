@@ -68,6 +68,9 @@ class VoiceSessions:
         last_partial = 0.0
         vad_path = HOME / "models" / "silero_vad.onnx"
         vad = create_vad(vad_path)
+        barge_buffer = bytearray()
+        barge_speech_bytes = 0
+        barge_silence = 0.0
         cancelled = set()
         transcription_tasks = set()
         final_pending_turn = None
@@ -256,6 +259,9 @@ class VoiceSessions:
                         silence = 0.0
                         speaking = False
                         vad = create_vad(vad_path)
+                        barge_buffer.clear()
+                        barge_speech_bytes = 0
+                        barge_silence = 0.0
                         last_partial = time.monotonic()
                         await ws.send_json(
                             {"type": "state", "state": "listening", "turn_id": turn}
@@ -290,6 +296,9 @@ class VoiceSessions:
                         silence = 0.0
                         speaking = False
                         vad = create_vad(vad_path)
+                        barge_buffer.clear()
+                        barge_speech_bytes = 0
+                        barge_silence = 0.0
                         last_partial = time.monotonic()
                         await ws.send_json(
                             {"type": "state", "state": "listening", "turn_id": turn}
@@ -338,26 +347,50 @@ class VoiceSessions:
                     continue
 
                 active = vad.is_speech(frame)
-                # Full-duplex: incoming user speech interrupts an answer immediately.
-                if active and (
+                answer_in_progress = (
                     assistant_active or playback_active or final_pending_turn == turn
-                ):
-                    if final_pending_turn == turn:
-                        remember_cancelled(turn)
-                        final_pending_turn = None
-                    await cancel_answer()
-                    turn += 1
-                    pcm.clear()
-                    interim.clear()
-                    pre_roll.clear()
-                    spoken_bytes = 0
-                    silence = 0.0
-                    speaking = False
-                    vad = create_vad(vad_path)
-                    await ws.send_json(
-                        {"type": "state", "state": "listening", "turn_id": turn}
-                    )
-                    active = vad.is_speech(frame)
+                )
+                if answer_in_progress:
+                    # Ignore isolated clicks/noise. Require ~280 ms of detected
+                    # speech, retaining every candidate frame so the first word
+                    # is included when the answer is interrupted.
+                    if active:
+                        barge_buffer.extend(frame)
+                        barge_speech_bytes += len(frame)
+                        barge_silence = 0.0
+                    elif barge_buffer:
+                        barge_buffer.extend(frame)
+                        barge_silence += len(frame) / 32000
+                    if barge_speech_bytes >= int(32000 * 0.28):
+                        if final_pending_turn == turn:
+                            remember_cancelled(turn)
+                            final_pending_turn = None
+                        await cancel_answer()
+                        turn += 1
+                        pcm.clear()
+                        interim.clear()
+                        pre_roll.clear()
+                        pcm.extend(barge_buffer)
+                        interim.extend(barge_buffer)
+                        spoken_bytes = barge_speech_bytes
+                        silence = 0.0
+                        speaking = True
+                        vad = create_vad(vad_path)
+                        barge_buffer.clear()
+                        barge_speech_bytes = 0
+                        barge_silence = 0.0
+                        await ws.send_json(
+                            {"type": "state", "state": "listening", "turn_id": turn}
+                        )
+                        continue
+                    if barge_silence >= 0.18 or len(barge_buffer) > 16000 * 2:
+                        barge_buffer.clear()
+                        barge_speech_bytes = 0
+                        barge_silence = 0.0
+                    continue
+                barge_buffer.clear()
+                barge_speech_bytes = 0
+                barge_silence = 0.0
 
                 # Keep only 250 ms before speech starts. Pre-speech silence does
                 # not consume the 60-second spoken-turn budget.

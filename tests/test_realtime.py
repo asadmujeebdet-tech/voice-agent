@@ -78,6 +78,10 @@ class RealtimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(audio_start["mime"], "audio/wav")
             await asyncio.sleep(0.05)  # let the answer task finish; browser playback is still active
             await ws.messages.put({"type": "websocket.receive", "bytes": speech})
+            await asyncio.sleep(0.05)
+            self.assertFalse(ws.reinterrupted_event.is_set())
+            await ws.messages.put({"type": "websocket.receive", "bytes": speech})
+            await ws.messages.put({"type": "websocket.receive", "bytes": speech})
             await asyncio.wait_for(ws.reinterrupted_event.wait(), timeout=0.5)
         finally:
             await ws.messages.put({"type": "websocket.receive", "text": '{"type":"stop"}'})
@@ -189,6 +193,8 @@ class RealtimeTests(unittest.IsolatedAsyncioTestCase):
             {"type": "websocket.receive", "text": '{"type":"start"}'},
             {"type": "websocket.receive", "bytes": speech},
             *[{"type": "websocket.receive", "bytes": silence} for _ in range(5)],
+            {"type": "websocket.receive", "bytes": speech},
+            {"type": "websocket.receive", "bytes": speech},
             {"type": "websocket.receive", "bytes": speech},
             {"type": "websocket.receive", "text": '{"type":"stop"}'},
         ]
