@@ -116,6 +116,24 @@ Ollama model library: [ollama.com/library](https://ollama.com/library)
 
 Do not remove the configured model while Voice Agent is using it.
 
+## Google Ads API setup
+
+Google Ads requires a separate API developer token in addition to Google OAuth access. A Google identity that can open Ads in a browser is not sufficient by itself.
+
+1. In the Google Ads manager account, request or view the API developer token in **Tools & Settings → API Center**.
+2. Open `%LOCALAPPDATA%\\VoiceAgent\\config.json`.
+3. Add the token locally (do not commit this file or paste the token into chat):
+
+```json
+{
+  "ads_developer_token": "YOUR_DEVELOPER_TOKEN"
+}
+```
+
+If the file already contains other settings, add only the `ads_developer_token` property and preserve the existing JSON. Restart Voice Agent after saving. The application sends this value only as the required Google Ads API request header. It is not sent to Ollama.
+
+A developer token may be in Test or Explorer access. Google Ads API access level and customer permissions still apply; if Google rejects the token or project, the exact API error is shown in Google Accounts / the report response. Do not share the token publicly.
+
 ## Analytics intelligence and execution
 
 A reporting request follows a controlled, evidence-grounded workflow:
