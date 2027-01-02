@@ -38,7 +38,7 @@ def request_plan(service, question, previous, selected, lang, resources):
     """Fast parsing is an optimization. Novel phrasing goes to local Qwen."""
     q = ALL.sub(" ", question).strip()
     slots = extract_slots(q)
-    semantic = metric_mentions(q, selected)
+    semantic = metric_mentions(q, selected, {r.source for r in resources})
     if len(semantic) == 1:
         slots["metric"] = slots["metric"] or semantic[0]["metric"]
         slots["source"] = slots["source"] or semantic[0]["source"]
@@ -169,7 +169,7 @@ def request_plan(service, question, previous, selected, lang, resources):
     ):
         return p
     try:
-        p = service.planner.plan(q, previous, source, lang)
+        p = service.planner.plan(q, previous, source, lang, {r.source for r in resources})
     except Problem as exc:
         return message(
             str(exc)
