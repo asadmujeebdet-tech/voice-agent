@@ -82,6 +82,23 @@ export type Report = {
   ranking: (Cell & { name: string; id: string })[];
   series: Point[];
   warnings: string[];
+  multi_tasks?: {
+    source: string;
+    metric: string;
+    value: string;
+    prior_value: string;
+    currency: string;
+    date_range: string;
+    comparison_range: string;
+    status: string;
+  }[];
+  calculations?: {
+    source: string;
+    metric: string;
+    currency: string;
+    delta: string;
+    percent_change: string;
+  }[];
   portfolio?: {
     source?: string;
     currency: string;
