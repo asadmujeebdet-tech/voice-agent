@@ -1,0 +1,105 @@
+"""Canonical business-language mappings for supported reporting metrics.
+
+The registry is deliberately deterministic: the model may suggest an interpretation,
+but only these source/metric pairs can reach a reporting reader.
+"""
+import re
+
+from ..core import METRICS
+
+# Each canonical metric maps to source-specific language. Generic words such as
+# "revenue" remain ambiguous until a source is stated or selected by the user.
+SEMANTICS = {
+    ("ga4", "users"): ("active users", "active user", "users", "user count", "audience", "users"),
+    ("ga4", "events"): ("events", "event count", "event volume"),
+    ("ga4", "sessions"): ("sessions", "session count", "visits"),
+    ("ga4", "key_events"): ("key events", "key event", "conversions in analytics"),
+    ("ga4", "revenue"): ("ga4 revenue", "analytics revenue", "total revenue"),
+    ("ads", "spend"): ("google ads spend", "ad spend", "advertising cost", "campaign spend", "spending", "spend", "cost", "kharcha", "kharch", "kharach", "خرچ", "ਖਰਚਾ"),
+    ("ads", "clicks"): ("google ads clicks", "ad clicks", "clicks"),
+    ("ads", "impressions"): ("google ads impressions", "ad impressions", "impressions"),
+    ("ads", "ctr"): ("google ads ctr", "click through rate", "click-through rate", "ctr"),
+    ("ads", "cpc"): ("cost per click", "average cpc", "cpc"),
+    ("ads", "conversions"): ("google ads conversions", "ad conversions", "conversions"),
+    ("ads", "conversion_rate"): ("conversion rate", "conversion rate"),
+    ("ads", "interactions"): ("ad interactions", "interactions"),
+    ("admob", "revenue"): ("admob estimated earnings", "admob earnings", "admob revenue", "publisher earnings", "ad earnings", "earnings", "earning", "kamai", "kamaya", "income", "آمدنی", "کمائی", "کمایٔی", "ਕਮਾਈ"),
+    ("admob", "clicks"): ("admob clicks", "publisher clicks"),
+    ("admob", "impressions"): ("admob impressions", "ad impressions"),
+    ("admob", "ctr"): ("admob ctr",),
+    ("admob", "ad_requests"): ("ad requests", "requests"),
+    ("admob", "matched_requests"): ("matched requests",),
+    ("admob", "match_rate"): ("match rate",),
+    ("admob", "impression_ctr"): ("impression ctr",),
+    ("admob", "ecpm"): ("ecpm", "e-cpm", "effective cpm"),
+    ("admob", "ad_load_latency"): ("ad load latency", "ad loading time"),
+}
+
+SOURCE_TERMS = {
+    "ga4": ("ga4", "ga 4", "google analytics", "analytics"),
+    "ads": ("google ads", "google advertising", "ad campaigns"),
+    "admob": ("admob", "ad mob", "publisher", "mediation"),
+}
+
+
+def _pattern(term):
+    return r"(?<![\\w])" + re.escape(term).replace(r"\\ ", r"\\s+") + r"(?![\\w])"
+
+
+def source_mentions(text):
+    q = str(text).casefold()
+    found = set()
+    for source, terms in SOURCE_TERMS.items():
+        if any(re.search(_pattern(term), q, re.I) for term in terms):
+            found.add(source)
+    return found
+
+
+def metric_mentions(text):
+    """Return unique source/metric candidates explicitly grounded in the wording."""
+    q = str(text).casefold()
+    sources = source_mentions(q)
+    found = []
+    for (source, metric), aliases in SEMANTICS.items():
+        if metric not in METRICS.get(source, ()):
+            continue
+        matched = [term for term in aliases if re.search(_pattern(term), q, re.I)]
+        if not matched:
+            continue
+        # Source-specific aliases are safe. Generic aliases require nearby source
+        # context or a single explicit source; otherwise the caller must clarify.
+        generic = {"revenue", "clicks", "impressions", "ctr", "conversions", "interactions", "spend", "cost"}
+        explicit_alias = any(term not in generic for term in matched)
+        if explicit_alias or source in sources:
+            found.append({"source": source, "metric": metric, "term": max(matched, key=len)})
+    unique = {}
+    for item in found:
+        unique[(item["source"], item["metric"])] = item
+    return list(unique.values())
+
+
+def is_compound_question(text):
+    """Only route clear multi-task language to the multi-task planner."""
+    mentions = metric_mentions(text)
+    if len(mentions) >= 2:
+        return True
+    q = str(text).casefold()
+    cross_source = len(source_mentions(q)) >= 2
+    compare = any(word in q for word in ("compare", "versus", " vs ", "against", "موازنہ", "مقابلہ"))
+    return cross_source and compare and len(mentions) >= 1
+
+
+def validate_request_semantics(text, tasks):
+    """Reject model plans that omit or contradict explicitly named source/metric pairs."""
+    grounded = {(x["source"], x["metric"]) for x in metric_mentions(text)}
+    planned = {
+        ("ga4" if task.plan.tool == "realtime" else task.plan.tool, task.plan.metric)
+        for task in tasks
+    }
+    missing = grounded - planned
+    if missing:
+        raise ValueError("The structured plan omitted an explicitly requested metric.")
+    for source, metric in planned:
+        if metric not in METRICS.get(source, ()):
+            raise ValueError("Unsupported source/metric combination.")
+    return True
