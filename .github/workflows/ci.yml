@@ -1,5 +1,6 @@
 name: Voice Agent CI
 on:
+  workflow_dispatch:
   push:
     branches: ["main", "phase-1-google-access"]
   pull_request:
