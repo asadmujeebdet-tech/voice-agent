@@ -161,6 +161,34 @@ never has to invent an account. Plain conversation keeps bounded
 in-memory session history; account figures still come only from
 verified reporting readers.
 
+## Phase 2 — Jarvis UI, counter-questions, provider switch
+
+The assistant screen is a dark Jarvis-style HUD: a large glowing core
+with rotating rings and tick marks (cyan ready, green listening, amber
+thinking, violet asking), live account readouts for GA4 / AdMob /
+Google Ads, suggestion chips, and follow-up chips after every answer.
+
+Vague questions get one human-like counter-question with choices built
+from your real accounts and aliases — for example "How is the app
+doing?" asks which app and whether to check users or earnings, and
+"revenue" without a source asks AdMob vs GA4 plus the period. The
+agent never guesses an account, metric or period.
+
+The LLM sits behind a provider contract (`agent/providers.py`). Local
+Ollama is the default. After approval, a paid OpenAI-compatible API
+can be enabled without code changes:
+
+```json
+"provider": "openai_compatible",
+"api_base_url": "https://api.example.com/v1",
+"api_model": "your-model-name"
+```
+
+Set the key only in the `VOICE_AGENT_API_KEY` environment variable —
+never in config.json. Validation, routing and the deterministic
+reporting readers are identical for both providers; the model still
+cannot invent figures or call Google APIs.
+
 ## Analytics intelligence and execution
 
 A reporting request follows a controlled, evidence-grounded workflow:

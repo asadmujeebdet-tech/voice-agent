@@ -10,5 +10,8 @@
   "prefetch_ttl_seconds": 1800,
   "entity_aliases": {
     "voice changer": "voice-translator-5067c"
-  }
+  },
+  "provider": "ollama",
+  "api_base_url": "",
+  "api_model": ""
 }
