@@ -24,17 +24,59 @@ class CatalogStore:
                 "PRIMARY KEY (source, resource, api_name))"
             )
 
+    @staticmethod
+    def _deduplicate(fields):
+        """Merge repeated API field definitions before writing the unique-key table."""
+        unique = {}
+        for raw in fields:
+            item = dict(raw)
+            name = item.get("api_name")
+            kind = item.get("kind")
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("Catalog fields require a non-empty api_name")
+            if not isinstance(kind, str) or not kind:
+                raise ValueError(f"Catalog field {name!r} requires a kind")
+
+            existing = unique.get(name)
+            if existing is None:
+                item["compatible_with"] = list(item.get("compatible_with") or [])
+                item["synonyms"] = list(item.get("synonyms") or [])
+                unique[name] = item
+                continue
+
+            if existing["kind"] != kind:
+                raise ValueError(
+                    f"Conflicting catalog kinds for API field {name!r}: "
+                    f"{existing['kind']!r} and {kind!r}"
+                )
+
+            for key in ("compatible_with", "synonyms"):
+                existing[key] = list(dict.fromkeys(
+                    [*existing.get(key, []), *(item.get(key) or [])]
+                ))
+            for key in ("additive", "filterable", "sortable"):
+                existing[key] = bool(existing.get(key) or item.get(key))
+            for key in ("display_name", "description", "type", "unit"):
+                if not existing.get(key) and item.get(key):
+                    existing[key] = item[key]
+
+        return list(unique.values())
+
     def replace(self, source, resource, fields):
+        # Validate and merge before deleting anything, so bad discovery data cannot
+        # wipe out the last known-good catalog for this resource.
+        normalized = self._deduplicate(fields)
         stamp = datetime.now(timezone.utc).isoformat()
         with self.lock, sqlite3.connect(self.path) as conn:
             conn.execute("DELETE FROM fields WHERE source=? AND resource=?", (source, resource))
-            for item in fields:
+            for item in normalized:
                 conn.execute(
                     "INSERT INTO fields(source,resource,api_name,display_name,description,kind,type,"
                     "unit,additive,filterable,sortable,compatible_with,synonyms,refreshed_at)"
                     " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
-                        source, resource, item["api_name"], item.get("display_name", item["api_name"]),
+                        source, resource, item["api_name"],
+                        item.get("display_name", item["api_name"]),
                         item.get("description", ""), item["kind"], item.get("type", ""),
                         item.get("unit", ""), int(item.get("additive", False)),
                         int(item.get("filterable", False)), int(item.get("sortable", False)),
