@@ -422,6 +422,23 @@ JSON schema:
                         for key in previous_values:
                             if previous_plan.get(key):
                                 previous_values[key].add(str(previous_plan[key]).casefold())
+                previous_entities = context.get("entities", {}) if isinstance(context, dict) else {}
+                for entity_type, value in request.entities.items():
+                    if (
+                        value.casefold() not in question.casefold()
+                        and str(previous_entities.get(entity_type, "")).casefold() != value.casefold()
+                    ):
+                        raise Problem("I couldn't verify the named app, campaign or account.")
+                    if entity_type == "account":
+                        valid = any(task.plan.account.casefold() == value.casefold() for task in request.tasks)
+                    else:
+                        valid = any(
+                            task.plan.match.casefold() == value.casefold()
+                            and task.plan.group == entity_type
+                            for task in request.tasks
+                        )
+                    if not valid:
+                        raise Problem("The extracted entity was not applied to a validated report filter.")
                 for task in request.tasks:
                     plan = task.plan
                     for key in ("account", "match"):
