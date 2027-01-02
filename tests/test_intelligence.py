@@ -32,6 +32,13 @@ class SemanticRegistryTests(unittest.TestCase):
         found = {(x["source"], x["metric"]) for x in metric_mentions("Show key events in GA4")}
         self.assertEqual(found, {("ga4", "key_events")})
 
+    def test_selected_source_resolves_compound_generic_metrics(self):
+        found = {
+            (x["source"], x["metric"])
+            for x in metric_mentions("Show clicks and impressions", "admob")
+        }
+        self.assertEqual(found, {("admob", "clicks"), ("admob", "impressions")})
+
 
 class AnalyticsRequestTests(unittest.TestCase):
     def request(self):
