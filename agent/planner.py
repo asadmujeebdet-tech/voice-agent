@@ -187,7 +187,7 @@ Previous validated request for short follow-ups only: {json.dumps(context, ensur
         slots = extract_slots(question)
         semantic = metric_mentions(question, source, available_sources)
         if len(semantic) == 1:
-            slots["metric"] = slots["metric"] or semantic[0]["metric"]
+            slots["metric"] = semantic[0]["metric"]
             slots["source"] = slots["source"] or semantic[0]["source"]
         schema = Plan.model_json_schema()
         fields = schema["properties"]
