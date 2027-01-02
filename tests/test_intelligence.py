@@ -98,6 +98,8 @@ class AnalyticsRequestTests(unittest.TestCase):
         self.assertIn("AdMob", result["answer"])
         self.assertIn("Google Ads", result["answer"])
         self.assertEqual(result["evidence"][0]["value"], "125.50")
+        self.assertEqual(result["plan"]["metric"], "revenue")
+        self.assertEqual(len(result["multi_tasks"]), 2)
 
     def test_rejects_missing_authorized_resource(self):
         with self.assertRaises(Problem):
@@ -190,6 +192,24 @@ class EvidenceCalculationTests(unittest.TestCase):
         result = same_metric_change([item])
         self.assertEqual(result["delta"], "20")
         self.assertEqual(result["percent_change"], "20.0")
+
+    def test_unavailable_metric_is_not_converted_to_zero(self):
+        from agent.intelligence.evidence import build_evidence
+        plan = Plan(tool="admob", metric="revenue")
+        resource = Resource(
+            owner="owner",
+            source="admob",
+            id="pub-1234567890123456",
+            name="AdMob account",
+            zone="UTC",
+            currency="USD",
+        )
+        with self.assertRaises(Problem):
+            build_evidence(
+                plan,
+                [resource],
+                {"answer": "No metric value", "cards": [{"key": "revenue", "value": "—"}], "warnings": []},
+            )
 
     def test_cross_source_revenue_and_cost_are_never_subtracted(self):
         evidence = [
