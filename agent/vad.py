@@ -2,6 +2,7 @@
 
 import math
 import struct
+from collections import deque
 from pathlib import Path
 
 
@@ -11,6 +12,7 @@ class AdaptiveVAD:
         self.multiplier = float(multiplier)
         self.minimum = float(minimum)
         self.speech_frames = 0
+        self._steady_noise = deque(maxlen=100)
 
     def is_speech(self, frame):
         if not frame or len(frame) % 2:
@@ -20,8 +22,21 @@ class AdaptiveVAD:
         active = rms >= max(self.minimum, self.noise_rms * self.multiplier)
         if not active:
             self.noise_rms = 0.96 * self.noise_rms + 0.04 * min(rms, 1200.0)
+            self._steady_noise.clear()
         else:
             self.speech_frames += 1
+            # Low, nearly constant energy is more likely a persistent noise bed
+            # than speech. Require two seconds of stable frames before adapting;
+            # louder or varying speech never contributes to this estimate.
+            if rms <= 400.0:
+                self._steady_noise.append(rms)
+                if len(self._steady_noise) == self._steady_noise.maxlen:
+                    mean = sum(self._steady_noise) / len(self._steady_noise)
+                    variance = sum((value - mean) ** 2 for value in self._steady_noise) / len(self._steady_noise)
+                    if mean > 0 and math.sqrt(variance) / mean <= 0.04:
+                        self.noise_rms = 0.96 * self.noise_rms + 0.04 * mean
+            else:
+                self._steady_noise.clear()
         return active
 
 
