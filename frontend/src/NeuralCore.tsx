@@ -52,6 +52,74 @@ export function NeuralCore({ state, level }: Props) {
       const scale = Math.min(w, h) * 0.48;
       const expand = state === "listening" ? 1 + amplitude * 0.42 : 1;
 
+      // Jarvis HUD: concentric rotating rings, tick marks and a
+      // glowing core behind the neural nodes. Colour follows state:
+      // cyan ready, green listening, amber thinking/fetching,
+      // violet asking a counter-question.
+      const hudColor =
+        state === "listening"
+          ? "#34d399"
+          : state === "asking"
+            ? "#a78bfa"
+            : state === "understanding" || state === "fetching"
+              ? "#f59e0b"
+              : "#22d3ee";
+      const cxp = w / 2;
+      const cyp = h / 2;
+      const R = Math.min(w, h) * 0.47;
+      for (const [frac, speed, dash] of [
+        [1, 0.05, [3, 7]],
+        [0.88, -0.08, [14, 10]],
+        [0.74, 0.16, [60, 26]],
+        [0.62, -0.04, [2, 5]],
+      ] as const) {
+        ctx.beginPath();
+        ctx.setLineDash([...dash]);
+        ctx.lineDashOffset = reduced ? 0 : -phase * speed * 220;
+        ctx.strokeStyle = hudColor;
+        ctx.globalAlpha = 0.5;
+        ctx.lineWidth = 1.4;
+        ctx.arc(cxp, cyp, R * frac, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2 + (reduced ? 0 : phase * 0.05);
+        const inner = R * (i % 3 === 0 ? 0.93 : 0.965);
+        ctx.beginPath();
+        ctx.strokeStyle = hudColor;
+        ctx.globalAlpha = i % 3 === 0 ? 0.95 : 0.4;
+        ctx.lineWidth = i % 3 === 0 ? 2 : 1;
+        ctx.moveTo(cxp + Math.cos(a) * inner, cyp + Math.sin(a) * inner);
+        ctx.lineTo(cxp + Math.cos(a) * R, cyp + Math.sin(a) * R);
+        ctx.stroke();
+      }
+      const corePulse =
+        state === "listening"
+          ? 1 + amplitude * 0.35
+          : 1 + Math.sin(phase * 2.4) * 0.03;
+      const core = ctx.createRadialGradient(
+        cxp,
+        cyp - R * 0.12,
+        2,
+        cxp,
+        cyp,
+        R * 0.52 * corePulse,
+      );
+      core.addColorStop(0, "#ecfeff");
+      core.addColorStop(0.35, hudColor);
+      core.addColorStop(0.75, "#1d4ed8");
+      core.addColorStop(1, "rgba(11,16,38,0.15)");
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = core;
+      ctx.shadowColor = hudColor;
+      ctx.shadowBlur = 42;
+      ctx.beginPath();
+      ctx.arc(cxp, cyp, R * 0.5 * corePulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+
       const points = nodes.map((node, i) => {
         const x = node.x * cy - node.z * sy;
         const z1 = node.x * sy + node.z * cy;

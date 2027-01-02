@@ -8,8 +8,9 @@ from datetime import date
 import httpx
 
 from .core import GROUPS, METRICS, Plan, Problem
+from .providers import make_provider
 
-LOCAL = "http://127.0.0.1:11434/api"
+LOCAL = "http://127.0.0.1:11434/api"  # kept for backwards-compatible imports
 
 
 def detect(text, fallback="en"):
@@ -69,50 +70,18 @@ class Registry:
 
 
 class Planner:
-    def __init__(self, cfg, client=None):
+    def __init__(self, cfg, client=None, provider=None):
         self.cfg = cfg
         self.client = client or httpx.Client(trust_env=False, timeout=120)
+        self.provider = provider or make_provider(cfg, client=self.client)
         self.lock = threading.Lock()
 
     def status(self):
-        try:
-            models = (
-                self.client.get(LOCAL + "/tags", timeout=2)
-                .raise_for_status()
-                .json()["models"]
-            )
-            for m in models:
-                if m["name"] in [self.cfg.model, self.cfg.model + ":latest"]:
-                    if m.get("remote_host") or m.get("remote_model"):
-                        return "Remote models blocked"
-                    return "Ready"
-            return "Model missing"
-        except (httpx.HTTPError, ValueError, KeyError, TypeError):
-            return "Offline"
+        return self.provider.status()
 
     def warmup(self):
-        """Load the configured offline model into Ollama's local memory at startup."""
-        if self.status() != "Ready":
-            return "Unavailable"
-        try:
-            self.client.post(
-                LOCAL + "/generate",
-                json={
-                    "model": self.cfg.model,
-                    "prompt": "Reply with the single word READY.",
-                    "stream": False,
-                    "keep_alive": -1,
-                    "options": {
-                        "temperature": 0,
-                        "num_predict": 3,
-                        "num_thread": self.cfg.threads,
-                    },
-                },
-                timeout=60,
-            ).raise_for_status()
-            return "Warmed"
-        except httpx.HTTPError:
-            return "Warmup failed"
+        """Load the configured model (local) or verify API configuration."""
+        return self.provider.warmup()
 
     def converse(self, question, language, history=None):
         """Plain conversation with bounded session history.
@@ -122,18 +91,13 @@ class Planner:
         must not invent account figures; numbers are allowed only for
         general explanations/examples, never as the user's data.
         """
-        payload = {
-            "model": self.cfg.model,
-            "stream": False,
-            "think": False,
-            "keep_alive": -1,
-            "format": {
-                "type": "object",
-                "properties": {"answer": {"type": "string", "maxLength": 1400}},
-                "required": ["answer"],
-                "additionalProperties": False,
-            },
-            "messages": [
+        schema = {
+            "type": "object",
+            "properties": {"answer": {"type": "string", "maxLength": 1400}},
+            "required": ["answer"],
+            "additionalProperties": False,
+        }
+        messages = [
                 {
                     "role": "system",
                     "content": f"""You are Voice Agent, a local marketing analytics assistant. Reply briefly in language {language}.
@@ -151,14 +115,7 @@ Return JSON with a single field answer containing only the final user-facing rep
                     if h.get("role") in ("user", "assistant") and h.get("content")
                 ],
                 {"role": "user", "content": question},
-            ],
-            "options": {
-                "temperature": 0.15,
-                "num_predict": 320,
-                "num_ctx": 8192,
-                "num_thread": self.cfg.threads,
-            },
-        }
+        ]
         with self.lock:
             if self.status() != "Ready":
                 raise Problem(
@@ -167,12 +124,14 @@ Return JSON with a single field answer containing only the final user-facing rep
                     + " for conversation. Direct reports are available without it."
                 )
             try:
-                data = (
-                    self.client.post(LOCAL + "/chat", json=payload)
-                    .raise_for_status()
-                    .json()
+                content = self.provider.chat(
+                    messages,
+                    schema=schema,
+                    temperature=0.15,
+                    num_predict=320,
+                    num_ctx=8192,
                 )
-                text = json.loads(data["message"]["content"])["answer"].strip()
+                text = json.loads(content)["answer"].strip()
                 if not text or re.search(
                     r"(?i)https?://|</?think>|let.s think|system prompt|the user asks",
                     text,
@@ -258,23 +217,10 @@ Periods: today, yesterday, last7, last28, last30, this_week, last_week, this_mon
             "match",
             "account",
         ]
-        payload = {
-            "model": self.cfg.model,
-            "stream": False,
-            "think": False,
-            "format": schema,
-            "messages": [
-                {"role": "system", "content": prompt},
-                {"role": "user", "content": question},
-            ],
-            "options": {
-                "temperature": 0,
-                "num_ctx": 4096,
-                "num_predict": 420,
-                "num_thread": self.cfg.threads,
-            },
-            "keep_alive": -1,
-        }
+        messages = [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": question},
+        ]
         with self.lock:
             state = self.status()
             if state != "Ready":
@@ -283,16 +229,13 @@ Periods: today, yesterday, last7, last28, last30, this_week, last_week, this_mon
                 )
             try:
                 for attempt in range(2):
-                    response = self.client.post(LOCAL + "/chat", json=payload)
-                    if response.status_code == 400 and not attempt:
-                        payload["format"] = "json"
-                        payload["messages"][0]["content"] += (
-                            " Valid JSON schema: " + json.dumps(schema)
-                        )
-                        continue
-                    msg = (
-                        response.raise_for_status().json()["message"]["content"].strip()
-                    )
+                    msg = self.provider.chat(
+                        messages,
+                        schema=schema,
+                        temperature=0,
+                        num_predict=420,
+                        num_ctx=4096,
+                    ).strip()
                     try:
                         msg = re.sub(
                             r"^<think>.*?</think>", "", msg, flags=re.S
@@ -342,7 +285,7 @@ Periods: today, yesterday, last7, last28, last30, this_week, last_week, this_mon
                     except ValueError as exc:
                         if attempt:
                             raise
-                        payload["messages"].append(
+                        messages.append(
                             {
                                 "role": "user",
                                 "content": (
@@ -406,8 +349,8 @@ Selected source: {selected}.
 Allowed source metrics: {json.dumps(allowed)}.
 Authorized source types available to the service: {json.dumps(sorted(available_sources or []))}.
 Allowed Plan periods: today, yesterday, last7, rolling, last28, last30, this_week, last_week, this_month, last_month, custom, now.
-Allowed Plan groups: app, campaign, total, mediation.
-Allowed actions: summary, rank, trend, anomaly.
+Allowed Plan groups: app, campaign, total, mediation, event, screen, version.
+Allowed actions: summary, rank, trend, anomaly, funnel.
 Allowed comparisons: none, previous, week, month, custom.
 Create one task per explicitly requested source/metric. Maximum four tasks. Never invent a metric, account, app, campaign, ID, date, value or source.
 Use source-specific definitions: GA4 revenue is not AdMob estimated earnings; Google Ads spend is advertising cost. Do not combine unlike financial measures.
@@ -423,32 +366,23 @@ Previous validated request context:
 JSON schema:
 {json.dumps(schema)}
 """
-        payload = {
-            "model": self.cfg.model,
-            "stream": False,
-            "think": False,
-            "format": schema,
-            "messages": [
-                {"role": "system", "content": prompt},
-                {"role": "user", "content": question},
-            ],
-            "options": {
-                "temperature": 0,
-                "num_ctx": 4096,
-                "num_predict": 650,
-                "num_thread": self.cfg.threads,
-            },
-            "keep_alive": -1,
-        }
+        messages = [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": question},
+        ]
         with self.lock:
             if self.status() != "Ready":
                 raise Problem(
                     f"Local Ollama · {self.status()}. Start Ollama and install {self.cfg.model}."
                 )
             try:
-                response = self.client.post(LOCAL + "/chat", json=payload)
-                response.raise_for_status()
-                raw = response.json()["message"]["content"]
+                raw = self.provider.chat(
+                    messages,
+                    schema=schema,
+                    temperature=0,
+                    num_predict=650,
+                    num_ctx=4096,
+                )
                 raw = re.sub(r"^<think>.*?</think>", "", raw, flags=re.S).strip()
                 raw = re.sub(r"^\x60\x60\x60(?:json)?|\x60\x60\x60$", "", raw).strip()
                 request = AnalyticsRequest.model_validate_json(raw)

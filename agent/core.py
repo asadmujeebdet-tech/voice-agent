@@ -37,6 +37,12 @@ class Settings(Strict):
     # Resolved deterministically before planning; the model never
     # invents an entity mapping.
     entity_aliases: dict[str, str] = Field(default_factory=dict, max_length=100)
+    # LLM provider: local Ollama now; "openai_compatible" for a paid
+    # API after approval. The API key itself is never stored here —
+    # it is read from the VOICE_AGENT_API_KEY environment variable.
+    provider: Literal["ollama", "openai_compatible"] = "ollama"
+    api_base_url: str = Field(default="", max_length=200)
+    api_model: str = Field(default="", max_length=100)
 
     @model_validator(mode="after")
     def safety(self):

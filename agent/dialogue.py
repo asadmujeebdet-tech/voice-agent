@@ -48,7 +48,7 @@ class Dialogue:
             st.plan.update({k: v for k, v in plan.items() if v not in (None, "")})
         return st
 
-    def clarify(self, key, slot, language="en", choices=None):
+    def clarify(self, key, slot, language="en", choices=None, question=None):
         st = self.state(key)
         if st.asked >= self.MAX_QUESTIONS:
             st.pending = ""
@@ -96,7 +96,7 @@ class Dialogue:
                 "question": "I still need a precise source, account or metric. Please use the report controls.",
                 "choices": [],
             }
-        localized = prompts.get(slot, {}).get(
+        localized = question or prompts.get(slot, {}).get(
             language, prompts.get(slot, {}).get("en", "Please clarify.")
         )
         return {

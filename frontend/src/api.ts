@@ -82,6 +82,7 @@ export type Report = {
   ranking: (Cell & { name: string; id: string })[];
   series: Point[];
   warnings: string[];
+  followups?: string[];
   multi_tasks?: {
     source: string;
     metric: string;
@@ -124,7 +125,7 @@ export const source: Record<string, string> = {
   ads: "Google Ads",
 };
 export const metrics: Record<string, string[]> = {
-  ga4: ["users", "sessions", "events", "key_events", "revenue"],
+  ga4: ["users", "new_users", "total_users", "sessions", "engaged_sessions", "engagement_rate", "events", "key_events", "revenue"],
   realtime: ["users", "events"],
   admob: ["revenue", "clicks", "impressions", "ctr", "ecpm"],
   ads: [
@@ -154,6 +155,10 @@ export const label = (s: string) =>
   (
     ({
       users: "Active users",
+      new_users: "New users",
+      total_users: "Total users",
+      engaged_sessions: "Engaged sessions",
+      engagement_rate: "Engagement rate",
       campaigns: "Campaigns",
       ctr: "CTR",
       cpc: "CPC",

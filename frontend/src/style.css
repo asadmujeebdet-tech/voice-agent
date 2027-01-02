@@ -966,3 +966,114 @@ button.row small {
 .voice-status meter {
   width: 100px;
 }
+
+/* Phase 2 — Jarvis HUD theme */
+:root {
+  --line: #1d3a52;
+  --sub: #7d9bb8;
+  --mint: #22d3ee;
+  background: #04070f;
+}
+body {
+  background:
+    radial-gradient(120% 80% at 50% -10%, #10294d 0%, transparent 55%),
+    radial-gradient(90% 60% at 85% 110%, #172554 0%, transparent 50%),
+    #04070f;
+  min-height: 100vh;
+}
+aside {
+  background: linear-gradient(180deg, rgba(10, 24, 46, 0.92), rgba(5, 10, 22, 0.96));
+  border-right: 1px solid rgba(34, 211, 238, 0.25);
+}
+.logo > div {
+  background: linear-gradient(140deg, #67e8f9, #2563eb);
+  color: #ecfeff;
+  box-shadow: 0 0 28px rgba(34, 211, 238, 0.55);
+}
+nav button.chosen {
+  background: rgba(34, 211, 238, 0.12);
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  color: #a5f3fc;
+}
+.stage {
+  height: clamp(300px, 44vh, 460px);
+  background: radial-gradient(ellipse closest-side, rgba(34, 211, 238, 0.14), transparent);
+}
+.mic {
+  width: 118px;
+  height: 118px;
+  color: #ecfeff;
+  background: radial-gradient(circle at 50% 40%, rgba(236, 254, 255, 0.25), rgba(8, 145, 178, 0.35) 60%, rgba(30, 58, 138, 0.45));
+  border: 1px solid rgba(165, 243, 252, 0.8);
+  box-shadow:
+    0 0 0 10px rgba(34, 211, 238, 0.08),
+    0 0 54px rgba(34, 211, 238, 0.55),
+    inset 0 0 34px rgba(103, 232, 249, 0.45);
+  backdrop-filter: blur(2px);
+}
+.mic:hover:not(:disabled) { color: #ffffff; }
+.mic.record {
+  background: radial-gradient(circle at 50% 40%, rgba(236, 253, 245, 0.3), rgba(5, 150, 105, 0.5) 65%, rgba(6, 78, 59, 0.6));
+  border-color: rgba(110, 231, 183, 0.9);
+  box-shadow: 0 0 60px rgba(52, 211, 153, 0.7);
+}
+.hud-readouts {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 18px auto 4px;
+}
+.hud-readout {
+  min-width: 128px;
+  padding: 9px 14px;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  border-radius: 12px;
+  background: rgba(8, 24, 46, 0.65);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.1);
+}
+.hud-readout span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 1.8px;
+  color: #6f9cc0;
+  text-transform: uppercase;
+}
+.hud-readout b { color: #a5f3fc; font-size: 15px; }
+.suggestion-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 14px auto 0;
+}
+.chip {
+  border: 1px solid rgba(34, 211, 238, 0.6);
+  color: #a5f3fc;
+  background: rgba(34, 211, 238, 0.07);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+.chip:hover:not(:disabled) {
+  background: #22d3ee;
+  color: #04202b;
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.55);
+}
+.panel, .chat-assistant {
+  border-color: rgba(34, 211, 238, 0.3) !important;
+  background: linear-gradient(160deg, rgba(15, 36, 66, 0.85), rgba(7, 15, 32, 0.92)) !important;
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.1);
+}
+.agent-live-panel {
+  border-color: rgba(34, 211, 238, 0.4);
+  background:
+    radial-gradient(ellipse at 13% 50%, rgba(34, 211, 238, 0.18), transparent 46%),
+    linear-gradient(120deg, #0d2140, #070f20 75%);
+}
+.agent-live-core { flex-basis: 190px; height: 160px; }
+.composer {
+  border: 1px solid rgba(34, 211, 238, 0.4) !important;
+  background: rgba(8, 20, 40, 0.85) !important;
+  box-shadow: 0 0 22px rgba(34, 211, 238, 0.14);
+}

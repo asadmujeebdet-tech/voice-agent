@@ -37,6 +37,73 @@ def resolve_entity_aliases(question, aliases):
     return text, matched
 
 
+def counter_question(question, resources, aliases=None):
+    """Human-like clarification for vague questions, with real choices.
+
+    Returns {"slot", "question", "choices"} or None. Choices are built
+    only from authorized resources and configured aliases, and each
+    choice value is a phrase the normal planner can resolve when it is
+    appended to the original question. One question at a time.
+    """
+    q = question.casefold()
+    slots = extract_slots(question)
+    vague = re.search(
+        r"\b(how is|how's|how are|performance|doing|chal raha|kaisa|kaisi)\b", q
+    )
+    if vague and not slots["metric"]:
+        names = []
+        for alias in (aliases or {}):
+            names.append(alias.title())
+        for r in resources:
+            if r.name not in names:
+                names.append(r.name)
+        names = names[:3]
+        if names:
+            choices = []
+            for name in names:
+                choices.append(
+                    {"label": f"{name} · users", "value": f"{name} active users"}
+                )
+                choices.append(
+                    {"label": f"{name} · earnings", "value": f"{name} AdMob earnings"}
+                )
+            return {
+                "slot": "metric",
+                "question": "Which app do you mean — and should I check users, earnings, or both?",
+                "choices": choices[:6],
+            }
+    if (
+        re.search(r"\b(revenue|earnings|kamai|income)\b", q)
+        and not slots["source"]
+        and not slots["period"]
+    ):
+        sources = {r.source for r in resources}
+        if "admob" in sources and "ga4" in sources:
+            return {
+                "slot": "source",
+                "question": "AdMob earnings or GA4 revenue — and for which period?",
+                "choices": [
+                    {
+                        "label": "AdMob · all accounts · last 7 days",
+                        "value": "AdMob earnings last 7 days",
+                    },
+                    {
+                        "label": "AdMob · yesterday",
+                        "value": "AdMob earnings yesterday",
+                    },
+                    {
+                        "label": "GA4 revenue · last 7 days",
+                        "value": "GA4 revenue last 7 days",
+                    },
+                    {
+                        "label": "GA4 revenue · yesterday",
+                        "value": "GA4 revenue yesterday",
+                    },
+                ],
+            }
+    return None
+
+
 def message(text, lang, source="Voice Agent"):
     return dict(
         type="message",

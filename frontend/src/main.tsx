@@ -869,7 +869,7 @@ function App() {
                   {clarification.choices.map((choice) => (
                     <button
                       key={choice.value}
-                      className="ghost"
+                      className="chip"
                       onClick={() =>
                         clarification.slot === "account"
                           ? ask(
@@ -889,11 +889,32 @@ function App() {
           )}
           {assistant && !active && conversation.length === 0 && (
             <section className="home">
-              <div className="eyebrow">MARKETING INTELLIGENCE</div>
+              <div className="eyebrow">ALL SYSTEMS ONLINE · MARKETING INTELLIGENCE</div>
               <h1>
-                What would you like to <em>know?</em>
+                Good evening. What shall we <em>investigate?</em>
               </h1>
-              <p>Ask by voice or text across your Google accounts.</p>
+              <p>
+                Ask by voice or text. If anything is ambiguous, I will ask
+                one counter-question with choices from your real accounts —
+                never guess.
+              </p>
+              <div className="hud-readouts" aria-label="Connected accounts">
+                {(["ga4", "admob", "ads"] as const).map((src) => {
+                  const count = accounts.resources.filter(
+                    (r) => r.source === src,
+                  ).length;
+                  return (
+                    <div className="hud-readout" key={src}>
+                      <span>{source[src]}</span>
+                      <b>{count ? count + (count === 1 ? " account" : " accounts") : "offline"}</b>
+                    </div>
+                  );
+                })}
+                <div className="hud-readout">
+                  <span>MODEL</span>
+                  <b>{status?.model || "local"}</b>
+                </div>
+              </div>
               <div className="stage">
                 <NeuralCore
                   level={level}
@@ -946,6 +967,23 @@ function App() {
               </div>
               {voiceMode}
               {composer}
+              <div className="suggestion-chips">
+                {[
+                  "How is the app doing?",
+                  "AdMob revenue?",
+                  "Active users in Voice Changer in 2024",
+                  "Users by app version last 28 days",
+                ].map((q) => (
+                  <button
+                    key={q}
+                    className="chip"
+                    disabled={!!busy || recording}
+                    onClick={() => ask(q)}
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
               {!accounts.identities.length && !busy && (
                 <button
                   className="connect"
@@ -1073,6 +1111,20 @@ function App() {
                   {turn.report ? (
                     <div className="chat-assistant">
                       <Result r={turn.report} speak={speak} />
+                      {!!turn.report.followups?.length && (
+                        <div className="suggestion-chips">
+                          {turn.report.followups.map((f) => (
+                            <button
+                              key={f}
+                              className="chip"
+                              disabled={!!busy || recording}
+                              onClick={() => ask(f)}
+                            >
+                              {f}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ) : turn.failure ? (
                     <div className="chat-assistant chat-failure" role="alert">

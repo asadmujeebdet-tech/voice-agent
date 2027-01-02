@@ -23,7 +23,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
-from .conversation import ALL, request_plan, message, resolve_entity_aliases
+from .conversation import ALL, request_plan, message, resolve_entity_aliases, counter_question
 from .auth import OAuth
 from .core import ORIGIN, ROOT, Plan, Problem, Strict, settings, LABELS, METRICS
 from .google import Google
@@ -601,6 +601,19 @@ class Service:
                     "en",
                 )
             options = group or ([current] if current else resources)
+            if not current and not group:
+                cq = counter_question(
+                    routed, options, getattr(self.cfg, "entity_aliases", {})
+                )
+                if cq:
+                    self.dialogue.begin(a.session, routed)
+                    return self.dialogue.clarify(
+                        a.session,
+                        cq["slot"],
+                        a.language or detect(routed),
+                        cq["choices"],
+                        question=cq["question"],
+                    )
             hints_for_followup = extract_slots(routed)
             multi_followup = bool(
                 previous_multi
@@ -699,10 +712,32 @@ class Service:
             ):
                 clean = re.sub(r"(?i)\b(?:last \d+ days?|کل)\b", "", question)
                 self.dialogue.begin(a.session, clean)
-                return self.dialogue.clarify(a.session, "period", p.language)
+                return self.dialogue.clarify(
+                    a.session,
+                    "period",
+                    p.language,
+                    [
+                        {"label": "Yesterday", "value": "yesterday"},
+                        {"label": "Last 7 days", "value": "last 7 days"},
+                        {"label": "Last 28 days", "value": "last 28 days"},
+                        {"label": "This month", "value": "this month"},
+                    ],
+                    question="For which period?",
+                )
             if not metric:
                 self.dialogue.begin(a.session, question)
-                return self.dialogue.clarify(a.session, "metric", p.language)
+                return self.dialogue.clarify(
+                    a.session,
+                    "metric",
+                    p.language,
+                    [
+                        {"label": "Active users (GA4)", "value": "GA4 active users"},
+                        {"label": "Earnings (AdMob)", "value": "AdMob earnings"},
+                        {"label": "Spend (Google Ads)", "value": "Google Ads spend"},
+                        {"label": "Sessions (GA4)", "value": "GA4 sessions"},
+                    ],
+                    question="What should I check first?",
+                )
             return message(
                 "I couldn't verify this request against the available report fields. Please specify a single metric, source and period.",
                 "en",
@@ -795,6 +830,18 @@ class Service:
                     self.context.pop(next(iter(self.context)))
                 self.dialogue.clear(a.session)
         result = add_default_period_note(result, question, p)
+        if isinstance(result, dict) and result.get("answer"):
+            followups = []
+            if p.compare == "none" and p.period not in ("today", "now"):
+                followups.append("Compare with the previous period")
+            if p.tool == "ga4" and p.group == "total":
+                followups.append("Break down by app version")
+                followups.append("Top events")
+            if p.tool == "admob" and p.group == "total":
+                followups.append("Rank apps by earnings")
+            if p.period != "yesterday":
+                followups.append("And yesterday?")
+            result["followups"] = followups[:3]
         if a.question:
             self._remember_chat(a.session, question, result.get("answer", ""))
         return result
