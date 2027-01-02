@@ -27,6 +27,7 @@ class Settings(Strict):
     threads: int = Field(default=4, ge=1, le=12)
     whisper: Literal["tiny", "base", "small", "medium", "large-v3-turbo"] = "small"
     ads_version: str = Field(default="v26", pattern=r"^v[1-9][0-9]$")
+    ads_developer_token: str = Field(default="", max_length=128)
     voices: dict[str, str] = {}
     publishers: list[str] = Field(default=[], max_length=30)
     prefetch_interval_minutes: int = Field(default=0, ge=0, le=1440)
