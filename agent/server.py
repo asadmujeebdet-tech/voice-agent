@@ -219,7 +219,10 @@ class Service:
 
     def _warmup_models(self):
         """Warm local inference models once, outside the request/voice-session path."""
-        self.planner.warmup()
+        try:
+            self.planner.warmup()
+        except Exception:
+            logger.warning("Ollama warmup failed; it will retry during the first request.")
         try:
             if self.stt.warmup():
                 logger.info("Local Whisper model warmed and ready.")
