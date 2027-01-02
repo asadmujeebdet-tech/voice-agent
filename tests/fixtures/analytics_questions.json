@@ -1,0 +1,202 @@
+[
+  {
+    "question": "Show active users in GA4",
+    "expected": [
+      [
+        "ga4",
+        "users"
+      ]
+    ]
+  },
+  {
+    "question": "How many sessions in Google Analytics",
+    "expected": [
+      [
+        "ga4",
+        "sessions"
+      ]
+    ]
+  },
+  {
+    "question": "Show GA4 events",
+    "expected": [
+      [
+        "ga4",
+        "events"
+      ]
+    ]
+  },
+  {
+    "question": "Show key events in GA4",
+    "expected": [
+      [
+        "ga4",
+        "key_events"
+      ]
+    ]
+  },
+  {
+    "question": "Show Google Ads spend",
+    "expected": [
+      [
+        "ads",
+        "spend"
+      ]
+    ]
+  },
+  {
+    "question": "Show Google Ads clicks",
+    "expected": [
+      [
+        "ads",
+        "clicks"
+      ]
+    ]
+  },
+  {
+    "question": "Show Google Ads impressions",
+    "expected": [
+      [
+        "ads",
+        "impressions"
+      ]
+    ]
+  },
+  {
+    "question": "Show Google Ads CTR",
+    "expected": [
+      [
+        "ads",
+        "ctr"
+      ]
+    ]
+  },
+  {
+    "question": "Show Google Ads cost per click",
+    "expected": [
+      [
+        "ads",
+        "cpc"
+      ]
+    ]
+  },
+  {
+    "question": "Show Google Ads conversions",
+    "expected": [
+      [
+        "ads",
+        "conversions"
+      ]
+    ]
+  },
+  {
+    "question": "Show AdMob estimated earnings",
+    "expected": [
+      [
+        "admob",
+        "revenue"
+      ]
+    ]
+  },
+  {
+    "question": "Show AdMob eCPM",
+    "expected": [
+      [
+        "admob",
+        "ecpm"
+      ]
+    ]
+  },
+  {
+    "question": "Show AdMob ad requests",
+    "expected": [
+      [
+        "admob",
+        "ad_requests"
+      ]
+    ]
+  },
+  {
+    "question": "Show AdMob matched requests",
+    "expected": [
+      [
+        "admob",
+        "matched_requests"
+      ]
+    ]
+  },
+  {
+    "question": "Show AdMob match rate",
+    "expected": [
+      [
+        "admob",
+        "match_rate"
+      ]
+    ]
+  },
+  {
+    "question": "Compare AdMob earnings with Google Ads spend",
+    "expected": [
+      [
+        "admob",
+        "revenue"
+      ],
+      [
+        "ads",
+        "spend"
+      ]
+    ]
+  },
+  {
+    "question": "AdMob ki kamai aur Google Ads ka kharcha compare karo",
+    "expected": [
+      [
+        "admob",
+        "revenue"
+      ],
+      [
+        "ads",
+        "spend"
+      ]
+    ]
+  },
+  {
+    "question": "Compare GA4 active users and sessions",
+    "expected": [
+      [
+        "ga4",
+        "users"
+      ],
+      [
+        "ga4",
+        "sessions"
+      ]
+    ]
+  },
+  {
+    "question": "Compare AdMob revenue and Google Ads clicks",
+    "expected": [
+      [
+        "admob",
+        "revenue"
+      ],
+      [
+        "ads",
+        "clicks"
+      ]
+    ]
+  },
+  {
+    "question": "Google Analytics revenue versus AdMob earnings",
+    "expected": [
+      [
+        "ga4",
+        "revenue"
+      ],
+      [
+        "admob",
+        "revenue"
+      ]
+    ]
+  }
+]
