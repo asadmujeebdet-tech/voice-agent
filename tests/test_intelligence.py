@@ -21,6 +21,15 @@ class SemanticRegistryTests(unittest.TestCase):
     def test_does_not_promote_one_metric_to_compound_request(self):
         self.assertFalse(is_compound_question("Show AdMob earnings last month"))
 
+    def test_generic_metric_alias_uses_nearest_source(self):
+        question = "Compare AdMob earnings with Google Ads clicks"
+        found = {(x["source"], x["metric"]) for x in metric_mentions(question)}
+        self.assertEqual(found, {("admob", "revenue"), ("ads", "clicks")})
+
+    def test_key_events_are_not_misread_as_all_events(self):
+        found = {(x["source"], x["metric"]) for x in metric_mentions("Show key events in GA4")}
+        self.assertEqual(found, {("ga4", "key_events")})
+
 
 class AnalyticsRequestTests(unittest.TestCase):
     def request(self):
