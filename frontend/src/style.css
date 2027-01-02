@@ -367,6 +367,63 @@ small,
     transform: scale(1.07);
   }
 }
+.connection-map {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  max-width: 790px;
+  margin: 12px auto 0;
+}
+.connection-node {
+  display: grid;
+  grid-template-columns: 9px auto;
+  align-items: center;
+  column-gap: 9px;
+  row-gap: 2px;
+  min-width: 175px;
+  padding: 10px 13px;
+  border: 1px solid #273443;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #131d28, #0d151e);
+  text-align: left;
+  transition: border-color .25s, background .25s, box-shadow .25s;
+}
+.connection-node.is-connected {
+  border-color: #2a665f;
+  background: linear-gradient(145deg, #142b2c, #101b25);
+}
+.connection-node.is-selected {
+  border-color: #62e9d4;
+  box-shadow: 0 0 22px #42dec51b, inset 0 0 0 1px #62e9d41a;
+}
+.connection-orb {
+  grid-row: span 2;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #526171;
+}
+.is-connected .connection-orb {
+  background: #67e9bf;
+  box-shadow: 0 0 11px #67e9bf99;
+}
+.connection-name {
+  color: #dce8f0;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.connection-state {
+  color: #7f91a3;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 1.25px;
+}
+.is-connected .connection-state {
+  color: #82d9c1;
+}
 .hint {
   color: #bac7d6;
   font-size: 13px;
