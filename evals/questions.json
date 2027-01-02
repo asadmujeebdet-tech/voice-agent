@@ -1,0 +1,367 @@
+[
+  {
+    "question": "Active users in Voice Changer in 2024",
+    "language": "en",
+    "expected": {
+      "tool": "ga4",
+      "metric": "users"
+    }
+  },
+  {
+    "question": "How many active users yesterday in GA4",
+    "language": "en",
+    "expected": {
+      "tool": "ga4",
+      "metric": "users",
+      "period": "yesterday"
+    }
+  },
+  {
+    "question": "New users last 7 days in GA4",
+    "language": "en",
+    "expected": {
+      "tool": "ga4",
+      "metric": "new_users",
+      "period": "last7"
+    }
+  },
+  {
+    "question": "Total users last 28 days in Google Analytics",
+    "language": "en",
+    "expected": {
+      "tool": "ga4",
+      "metric": "total_users",
+      "period": "last28"
+    }
+  },
+  {
+    "question": "Sessions today in GA4",
+    "language": "en",
+    "expected": {
+      "tool": "ga4",
+      "metric": "sessions",
+      "period": "today"
+    }
+  },
+  {
+    "question": "Engaged sessions last week in GA4",
+    "language": "en",
+    "expected": {
+      "tool": "ga4",
+      "metric": "engaged_sessions"
+    }
+  },
+  {
+    "question": "Engagement rate last 30 days in GA4",
+    "language": "en",
+    "expected": {
+      "tool": "ga4",
+      "metric": "engagement_rate",
+      "period": "last30"
+    }
+  },
+  {
+    "question": "Top events in GA4 last 7 days",
+    "language": "en",
+    "expected": {
+      "tool": "ga4",
+      "metric": "events",
+      "period": "last7",
+      "group": "event"
+    }
+  },
+  {
+    "question": "Users by app version last 28 days",
+    "language": "en",
+    "expected": {
+      "tool": "ga4",
+      "metric": "users",
+      "period": "last28",
+      "group": "version"
+    }
+  },
+  {
+    "question": "Drop from SplashActivity to MainLandingActivity yesterday",
+    "language": "en",
+    "expected": {
+      "tool": "ga4",
+      "metric": "users",
+      "period": "yesterday",
+      "group": "screen",
+      "action": "funnel"
+    }
+  },
+  {
+    "question": "Key events this month in GA4",
+    "language": "en",
+    "expected": {
+      "tool": "ga4",
+      "metric": "key_events",
+      "period": "this_month"
+    }
+  },
+  {
+    "question": "GA4 revenue last month",
+    "language": "en",
+    "expected": {
+      "tool": "ga4",
+      "metric": "revenue",
+      "period": "last_month"
+    }
+  },
+  {
+    "question": "AdMob earnings yesterday",
+    "language": "en",
+    "expected": {
+      "tool": "admob",
+      "metric": "revenue",
+      "period": "yesterday"
+    }
+  },
+  {
+    "question": "AdMob revenue last 7 days",
+    "language": "en",
+    "expected": {
+      "tool": "admob",
+      "metric": "revenue",
+      "period": "last7"
+    }
+  },
+  {
+    "question": "AdMob impressions last 28 days",
+    "language": "en",
+    "expected": {
+      "tool": "admob",
+      "metric": "impressions",
+      "period": "last28"
+    }
+  },
+  {
+    "question": "AdMob clicks today",
+    "language": "en",
+    "expected": {
+      "tool": "admob",
+      "metric": "clicks",
+      "period": "today"
+    }
+  },
+  {
+    "question": "AdMob eCPM last 7 days",
+    "language": "en",
+    "expected": {
+      "tool": "admob",
+      "metric": "ecpm",
+      "period": "last7"
+    }
+  },
+  {
+    "question": "AdMob CTR last 30 days",
+    "language": "en",
+    "expected": {
+      "tool": "admob",
+      "metric": "ctr",
+      "period": "last30"
+    }
+  },
+  {
+    "question": "AdMob match rate yesterday",
+    "language": "en",
+    "expected": {
+      "tool": "admob",
+      "metric": "match_rate",
+      "period": "yesterday"
+    }
+  },
+  {
+    "question": "Top apps by AdMob earnings last 7 days",
+    "language": "en",
+    "expected": {
+      "tool": "admob",
+      "metric": "revenue",
+      "period": "last7",
+      "group": "app"
+    }
+  },
+  {
+    "question": "Google Ads spend yesterday",
+    "language": "en",
+    "expected": {
+      "tool": "ads",
+      "metric": "spend",
+      "period": "yesterday"
+    }
+  },
+  {
+    "question": "Google Ads spend last 7 days",
+    "language": "en",
+    "expected": {
+      "tool": "ads",
+      "metric": "spend",
+      "period": "last7"
+    }
+  },
+  {
+    "question": "Google Ads clicks last 28 days",
+    "language": "en",
+    "expected": {
+      "tool": "ads",
+      "metric": "clicks",
+      "period": "last28"
+    }
+  },
+  {
+    "question": "Google Ads impressions today",
+    "language": "en",
+    "expected": {
+      "tool": "ads",
+      "metric": "impressions",
+      "period": "today"
+    }
+  },
+  {
+    "question": "Google Ads conversions last month",
+    "language": "en",
+    "expected": {
+      "tool": "ads",
+      "metric": "conversions",
+      "period": "last_month"
+    }
+  },
+  {
+    "question": "Google Ads CTR last 7 days",
+    "language": "en",
+    "expected": {
+      "tool": "ads",
+      "metric": "ctr",
+      "period": "last7"
+    }
+  },
+  {
+    "question": "Google Ads CPC yesterday",
+    "language": "en",
+    "expected": {
+      "tool": "ads",
+      "metric": "cpc",
+      "period": "yesterday"
+    }
+  },
+  {
+    "question": "Top campaigns by Google Ads spend last 7 days",
+    "language": "en",
+    "expected": {
+      "tool": "ads",
+      "metric": "spend",
+      "period": "last7",
+      "group": "campaign"
+    }
+  },
+  {
+    "question": "Kal kitne active users thay GA4 mein",
+    "language": "ur",
+    "expected": {
+      "tool": "ga4",
+      "metric": "users"
+    }
+  },
+  {
+    "question": "AdMob ki kamai kal kitni thi",
+    "language": "ur",
+    "expected": {
+      "tool": "admob",
+      "metric": "revenue"
+    }
+  },
+  {
+    "question": "Google Ads ka kharcha pichlay haftay",
+    "language": "ur",
+    "expected": {
+      "tool": "ads",
+      "metric": "spend"
+    }
+  },
+  {
+    "question": "Aaj GA4 sessions kitne hain",
+    "language": "ur",
+    "expected": {
+      "tool": "ga4",
+      "metric": "sessions"
+    }
+  },
+  {
+    "question": "AdMob earnings last 7 days batao",
+    "language": "ur",
+    "expected": {
+      "tool": "admob",
+      "metric": "revenue",
+      "period": "last7"
+    }
+  },
+  {
+    "question": "Voice Changer ke users 2024 mein",
+    "language": "ur",
+    "expected": {
+      "tool": "ga4",
+      "metric": "users"
+    }
+  },
+  {
+    "question": "کل کتنے فعال صارفین تھے",
+    "language": "ur",
+    "expected": {
+      "tool": "ga4",
+      "metric": "users"
+    }
+  },
+  {
+    "question": "ایڈموب کی آمدنی کل کتنی تھی",
+    "language": "ur",
+    "expected": {
+      "tool": "admob",
+      "metric": "revenue"
+    }
+  },
+  {
+    "question": "گوگل ایڈز کا خرچ پچھلے ہفتے",
+    "language": "ur",
+    "expected": {
+      "tool": "ads",
+      "metric": "spend"
+    }
+  },
+  {
+    "question": "آج کے سیشنز بتائیں",
+    "language": "ur",
+    "expected": {
+      "tool": "ga4",
+      "metric": "sessions"
+    }
+  },
+  {
+    "question": "How is the app doing?",
+    "language": "en",
+    "expected": {
+      "tool": "clarify"
+    }
+  },
+  {
+    "question": "What is the revenue?",
+    "language": "en",
+    "expected": {
+      "tool": "clarify"
+    }
+  },
+  {
+    "question": "App kaisa chal raha hai?",
+    "language": "ur",
+    "expected": {
+      "tool": "clarify"
+    }
+  },
+  {
+    "question": "Pause my campaign budget",
+    "language": "en",
+    "expected": {
+      "tool": "blocked_write"
+    }
+  }
+]
