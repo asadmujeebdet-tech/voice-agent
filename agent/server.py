@@ -447,6 +447,14 @@ class Service:
         if scope and scope != "__all__" and not current and not group:
             raise Problem("Selection is stale. Refresh Google Accounts.")
         previous = last[1] if last and (not scope or scope == last[2]) else None
+        previous_multi = (
+            previous.get("_analytics_request")
+            if isinstance(previous, dict) else None
+        )
+        if previous_multi:
+            previous = None
+            if not scope and last:
+                scope = last[2]
         question = a.question
         pending = self.dialogue.state(a.session)
         p = a.plan
@@ -555,20 +563,36 @@ class Service:
                     "en",
                 )
             options = group or ([current] if current else resources)
-            if is_compound_question(routed):
+            hints_for_followup = extract_slots(routed)
+            multi_followup = bool(
+                previous_multi
+                and len(routed.split()) <= 8
+                and not hints_for_followup["metric"]
+                and not hints_for_followup["source"]
+            )
+            if is_compound_question(routed) or multi_followup:
                 request = self.planner.plan_analytics(
                     routed,
-                    previous,
+                    previous_multi or previous,
                     current.source if current else "",
                     a.language,
                 )
-                return self.run_analytics_request(
+                result = self.run_analytics_request(
                     request,
                     options,
                     current,
                     scope,
                     allow_many=(scope == "__all__" or bool(group)),
                 )
+                with self.lock:
+                    self.context[a.session] = (
+                        time.monotonic(),
+                        {"_analytics_request": request.model_dump()},
+                        scope,
+                    )
+                    if len(self.context) > 40:
+                        self.context.pop(next(iter(self.context)))
+                return result
             p = request_plan(
                 self,
                 routed,
