@@ -211,6 +211,19 @@ reporting answer must appear in the verified evidence payload
 unverified figure is replaced with a deterministic evidence summary
 and a warning — hallucinated numbers never reach the user or voice.
 
+## Phase 4 — product-ready: English + Urdu, streaming, evals, CEO demo
+
+- **Languages:** English and Urdu only (script + Roman Urdu) across
+  questions, counter-questions, answers and voice.
+- **Streaming:** provider token streaming (Ollama and paid API) with
+  sentence-level delivery (`POST /api/converse-stream`, SSE) so
+  speech starts on the first sentence.
+- **Eval gate:** `python -m evals.run_evals` scores 42 real
+  English/Urdu questions deterministically; CI threshold 85%.
+- **Product packaging:** `Install.cmd`, `docs/PRODUCT.md`,
+  `docs/CEO_DEMO.md` (7-minute demo script) and
+  `docs/presentation.html` (CEO slides, open in any browser).
+
 ## Analytics intelligence and execution
 
 A reporting request follows a controlled, evidence-grounded workflow:
