@@ -74,16 +74,21 @@ class AnalyticsGraph:
             plan = task.plan
             source = _source(plan)
             resources = state["resources"][source]
+            task_ttl = (
+                min(state["ttl"], 60)
+                if plan.period in ("today", "this_week", "this_month")
+                else state["ttl"]
+            )
             if len(resources) == 1:
                 result = _run_portfolio_resource(
-                    state["registry"], plan, resources[0], state["cache"], state["ttl"]
+                    state["registry"], plan, resources[0], state["cache"], task_ttl
                 )
             else:
                 # Existing portfolio logic deduplicates shared IDs and keeps currencies
                 # separate. It also marks partial coverage instead of hiding failures.
                 result = report_portfolio(
                     state["registry"], plan, resources,
-                    cache=state["cache"], cache_ttl=state["ttl"]
+                    cache=state["cache"], cache_ttl=task_ttl
                 )
             if not isinstance(result, dict):
                 raise Problem("A reporting tool returned an invalid result.")
