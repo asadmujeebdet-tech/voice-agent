@@ -128,18 +128,35 @@ export function Result({
         {new Date(r.fetched).toLocaleString()}
       </div>
       <div className="cards">
-        {r.cards.map((c) => (
-          <div className="stat" key={c.key}>
-            <small>{label(c.key)}</small>
-            <h3>{c.value}</h3>
-            {r.comparison && (
-              <small>
-                Prior {c.prior}
-                <br />Δ {c.delta} · {c.change}
-              </small>
-            )}
-          </div>
-        ))}
+        {r.multi_tasks?.length
+          ? r.multi_tasks.map((task) => (
+              <div className="stat" key={task.source + "-" + task.metric}>
+                <small>
+                  {source[task.source] || task.source} · {label(task.metric)}
+                </small>
+                <h3>{task.value}</h3>
+                <small>
+                  {task.date_range}
+                  {task.comparison_range ? " vs " + task.comparison_range : ""}
+                </small>
+                {task.prior_value !== "—" && (
+                  <small>Prior {task.prior_value}</small>
+                )}
+                {task.status === "partial" && <small>Partial coverage</small>}
+              </div>
+            ))
+          : r.cards.map((c) => (
+              <div className="stat" key={c.key}>
+                <small>{label(c.key)}</small>
+                <h3>{c.value}</h3>
+                {r.comparison && (
+                  <small>
+                    Prior {c.prior}
+                    <br />Δ {c.delta} · {c.change}
+                  </small>
+                )}
+              </div>
+            ))}
       </div>
       {r.ranking.length > 0 && (
         <div className="scroll">
