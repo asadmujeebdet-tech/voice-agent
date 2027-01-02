@@ -44,6 +44,7 @@ from .field_catalog import CatalogStore
 from .query.spec import QuerySpec
 from .query.validate import validate_query
 from .query.execute import QueryExecutor
+from .intelligence.graph import ReportGraph
 
 logger = logging.getLogger(__name__)
 
@@ -198,6 +199,7 @@ class Service:
         self.catalog = AccountCatalog()
         self.field_catalog = CatalogStore()
         self.query_executor = QueryExecutor(self.google)
+        self.report_graph = ReportGraph()
         self.errors = {}
         self.context = {}
         self.notice = ""
@@ -628,18 +630,18 @@ class Service:
             r = choices[0]
             scope = r.key
             try:
-                result = _run_portfolio_resource(
-                    self.registry,
+                result = self.report_graph.run(
                     p,
                     r,
+                    self.registry,
                     None if p.tool == "realtime" else self.cache,
                     60 if p.period in ("today", "this_week", "this_month") else 1800,
+                    (self.auth.vault.get(r.owner) or {}).get("email", ""),
                 )
             except (ValueError, KeyError, IndexError, ArithmeticError, TypeError):
                 raise Problem(
                     "Google returned incomplete fields. Check metric permissions and the date range."
                 ) from None
-            result["identity"] = (self.auth.vault.get(r.owner) or {}).get("email", "")
         self.record_timing("report", (time.perf_counter() - report_started) * 1000)
         self.record_timing("total", (time.perf_counter() - started) * 1000)
         with self.lock:
