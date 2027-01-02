@@ -1028,6 +1028,45 @@ function App() {
           )}
           {assistant && conversation.length > 0 && (
             <section className="chat-thread" aria-label="Conversation">
+              <div className="agent-live-panel">
+                <div className="agent-live-core">
+                  <NeuralCore
+                    level={level}
+                    state={
+                      clarification
+                        ? "asking"
+                        : recording
+                          ? "listening"
+                          : speaking
+                            ? "speaking"
+                            : busy.toLowerCase().includes("fetch") || busy.toLowerCase().includes("checking")
+                              ? "fetching"
+                              : busy
+                                ? "understanding"
+                                : "idle"
+                    }
+                  />
+                </div>
+                <div className="agent-live-details">
+                  <div className="eyebrow">VOICE AGENT · LIVE WORKSPACE</div>
+                  <strong>{busy || (clarification ? "Waiting for your clarification" : speaking ? "Speaking your answer" : "Ready for your next question")}</strong>
+                  <div className="agent-live-connections">
+                    {([
+                      ["ga4", "GA4"],
+                      ["ads", "Google Ads"],
+                      ["admob", "AdMob"],
+                    ] as const).map(([source, name]) => {
+                      const connected = accounts.resources.some((resource) => resource.source === source);
+                      return (
+                        <span className={"agent-source" + (connected ? " connected" : "")} key={source}>
+                          <i />
+                          {name}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
               {conversation.map((turn) => (
                 <article className="chat-turn" key={turn.id}>
                   <div className="chat-user" dir="auto">{turn.question}</div>
