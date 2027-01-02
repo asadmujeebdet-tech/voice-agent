@@ -5,7 +5,7 @@ from .calculations import cross_source_financial_difference, same_metric_change
 def compose_response(request, results, evidence):
     lines = []
     warnings = []
-    portfolio = []
+    portfolio_by_key = {}
     for task, result in zip(request.tasks, results):
         plan = task.plan
         label = {"ga4": "GA4", "realtime": "GA4 Realtime", "ads": "Google Ads", "admob": "AdMob"}.get(plan.tool, plan.tool)
@@ -13,7 +13,9 @@ def compose_response(request, results, evidence):
         if answer:
             lines.append(f"{label} · {plan.metric.replace('_', ' ')}: {answer}")
         warnings.extend(result.get("warnings", []))
-        portfolio.extend(result.get("portfolio", []))
+        for bucket in result.get("portfolio", []):
+            key = (bucket.get("source", ""), bucket.get("currency", ""))
+            portfolio_by_key[key] = bucket
     distinction = cross_source_financial_difference(evidence)
     if distinction and not distinction.get("available", True):
         warnings.append(distinction["reason"])
@@ -37,17 +39,26 @@ def compose_response(request, results, evidence):
         "zone": "Per-resource reporting time zones",
         "currency": "Source currencies kept separate",
         "fetched": max((x.fetched_at for x in evidence if x.fetched_at), default=""),
-        "range": "Per-task reporting windows",
-        "comparison": "",
-        "plan": {
-            "intent": request.intent,
-            "tasks": [x.plan.model_dump() for x in request.tasks],
-            "analysis": request.analysis,
-        },
+        "range": evidence[0].date_range if evidence else "Per-task reporting windows",
+        "comparison": evidence[0].comparison_range if evidence else "",
+        "plan": request.tasks[0].plan.model_dump(),
+        "multi_tasks": [
+            {
+                "source": item.source,
+                "metric": item.metric,
+                "value": item.value or "—",
+                "prior_value": item.prior_value or "—",
+                "currency": item.currency,
+                "date_range": item.date_range,
+                "comparison_range": item.comparison_range,
+                "status": item.status,
+            }
+            for item in evidence
+        ],
         "cards": [],
         "ranking": [],
         "series": [],
-        "portfolio": portfolio,
+        "portfolio": list(portfolio_by_key.values()),
         "evidence": [x.model_dump() for x in evidence],
         "calculations": calculations,
         "warnings": list(dict.fromkeys(warnings)),
