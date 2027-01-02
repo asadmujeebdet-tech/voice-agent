@@ -25,7 +25,7 @@ SEMANTICS = {
     ("ads", "interactions"): ("ad interactions", "interactions"),
     ("admob", "revenue"): ("admob estimated earnings", "admob earnings", "admob revenue", "publisher earnings", "ad earnings", "earnings", "earning", "kamai", "kamaya", "income", "آمدنی", "کمائی", "کمایٔی", "ਕਮਾਈ", "revenue"),
     ("admob", "clicks"): ("admob clicks", "publisher clicks", "clicks"),
-    ("admob", "impressions"): ("admob impressions", "ad impressions", "impressions"),
+    ("admob", "impressions"): ("admob impressions", "impressions"),
     ("admob", "ctr"): ("admob ctr", "ctr", "click through rate", "click-through rate"),
     ("admob", "ad_requests"): ("ad requests", "requests"),
     ("admob", "matched_requests"): ("matched requests",),
