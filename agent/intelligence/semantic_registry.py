@@ -117,6 +117,41 @@ def metric_mentions(text, source_hint=""):
     return list(unique.values())
 
 
+def infer_source_hint(text, available_sources):
+    """Infer a source only when every named metric has exactly one shared source."""
+    q = str(text).casefold()
+    if len(source_mentions(q)) > 1:
+        return ""
+    mentioned = set()
+    for (source, metric), aliases in SEMANTICS.items():
+        matches = [term for term in aliases if re.search(_pattern(term), q, re.I)]
+        if not matches:
+            continue
+        other_aliases = [
+            alias
+            for (other_source, other_metric), other_terms in SEMANTICS.items()
+            if other_source == source and other_metric != metric
+            for alias in other_terms
+        ]
+        if any(
+            not any(
+                len(alias) > len(term)
+                and term in alias
+                and re.search(_pattern(alias), q, re.I)
+                for alias in other_aliases
+            )
+            for term in matches
+        ):
+            mentioned.add(metric)
+    if not mentioned:
+        return ""
+    candidates = set(available_sources)
+    for metric in mentioned:
+        supports = {source for source, name in SEMANTICS if name == metric}
+        candidates &= supports
+    return next(iter(candidates)) if len(candidates) == 1 else ""
+
+
 def is_compound_question(text, source_hint=""):
     """Only route clear multi-task language to the multi-task planner."""
     mentions = metric_mentions(text, source_hint)
