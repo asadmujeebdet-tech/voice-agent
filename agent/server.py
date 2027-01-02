@@ -213,9 +213,18 @@ class Service:
         # Start after all service locks and state have been initialized.
         self.prefetch = PrefetchScheduler(self, cfg.prefetch_interval_minutes)
         self.warmup_thread = threading.Thread(
-            target=self.planner.warmup, name="voice-agent-model-warmup", daemon=True
+            target=self._warmup_models, name="voice-agent-model-warmup", daemon=True
         )
         self.warmup_thread.start()
+
+    def _warmup_models(self):
+        """Warm local inference models once, outside the request/voice-session path."""
+        self.planner.warmup()
+        try:
+            if self.stt.warmup():
+                logger.info("Local Whisper model warmed and ready.")
+        except Exception:
+            logger.warning("Local Whisper warmup failed; it will load on first use.")
 
     def accounts(self):
         profiles = []
